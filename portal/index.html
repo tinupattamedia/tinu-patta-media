@@ -88,7 +88,7 @@ dialog::backdrop{background:rgba(6,18,46,.55)}
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js";
-import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signOut } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js";
+import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signOut, deleteUser } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, updateDoc, addDoc, deleteDoc, collection, query, where, getDocs, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js";
 
 const app = initializeApp({apiKey:"AIzaSyDaAcIrOl57jqGIx5muo9-Vs6UMv2a5VKE",authDomain:"osc-portal-d2f7b.firebaseapp.com",projectId:"osc-portal-d2f7b",storageBucket:"osc-portal-d2f7b.firebasestorage.app",messagingSenderId:"1082443960918",appId:"1:1082443960918:web:0b37872d2a3244e49361f7"});
@@ -108,7 +108,7 @@ needConsent:'Mohon centang persetujuan data pribadi.',chooseRole:'Lengkapi akun 
 or:'atau',
 crewTitle:'Dasbor Calon Crew',status:'Status lamaran',profile:'Profil & pengalaman',position:'Posisi yang dilamar',dept:'Departemen',deck:'Dek',engine:'Mesin',catering:'Catering / Galley',other:'Lainnya',
 expYears:'Pengalaman di kapal (tahun)',lastVessel:'Jenis kapal terakhir',avail:'Siap bergabung mulai',certs:'Sertifikat yang dimiliki',notes:'Catatan tambahan',
-docs:'Dokumen (CV, sertifikat, Buku Pelaut, paspor)',docsHint:'Format PDF/JPG/PNG, maks. 650 KB per file. Foto otomatis diperkecil saat diunggah.',upload:'Unggah dokumen',tooBig:'File terlalu besar (maks. 650 KB).',badType:'Format tidak didukung. Gunakan PDF, JPG, atau PNG.',noDocs:'Belum ada dokumen.',del:'Hapus',open:'Buka',
+docs:'Dokumen (CV, sertifikat, Buku Pelaut, paspor)',docsHint:'Format PDF/JPG/PNG, maks. 650 KB per file. Foto otomatis diperkecil saat diunggah.',upload:'Unggah dokumen',tooBig:'File terlalu besar (maks. 650 KB).',accH:'Privasi & akun',accP:'Sesuai UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi, Anda dapat menghapus akun beserta profil dan dokumen yang Anda unggah. Tagihan dan catatan transaksi yang wajib disimpan perusahaan tidak ikut terhapus.',accBtn:'Hapus akun saya',accWarn:'Akun, profil, dan seluruh dokumen Anda akan dihapus permanen dan tidak bisa dipulihkan. Lanjutkan?',accYes:'Ya, hapus permanen',accNo:'Batal',accDone:'Akun Anda sudah dihapus. Terima kasih telah menggunakan Portal OSC.',accRelogin:'Demi keamanan, silakan keluar lalu masuk kembali, kemudian ulangi penghapusan akun.',badType:'Format tidak didukung. Gunakan PDF, JPG, atau PNG.',noDocs:'Belum ada dokumen.',del:'Hapus',open:'Buka',
 interviews:'Jadwal interview',noInterviews:'Belum ada jadwal interview.',join:'Gabung Video Call',
 st_baru:'Baru',st_disaring:'Sedang disaring',st_shortlist:'Masuk shortlist',st_interview:'Interview',st_diterima:'Diterima',st_ditolak:'Belum sesuai',
 prTitle:'Dasbor Principal',reqNew:'Ajukan permintaan crew',vessel:'Nama / jenis kapal',rank:'Jabatan yang dibutuhkan',qty:'Jumlah',joinDate:'Tanggal joining',salary:'Kisaran gaji (opsional)',send:'Kirim permintaan',reqSent:'Permintaan terkirim. Tim OSC akan menghubungi Anda.',
@@ -128,7 +128,7 @@ needConsent:'Please tick the personal data consent.',chooseRole:'Complete your a
 or:'or',
 crewTitle:'Crew Candidate Dashboard',status:'Application status',profile:'Profile & experience',position:'Position applied for',dept:'Department',deck:'Deck',engine:'Engine',catering:'Catering / Galley',other:'Other',
 expYears:'Sea experience (years)',lastVessel:'Last vessel type',avail:'Available from',certs:'Certificates held',notes:'Additional notes',
-docs:'Documents (CV, certificates, seaman book, passport)',docsHint:'PDF/JPG/PNG, max. 650 KB per file. Photos are resized automatically on upload.',upload:'Upload document',tooBig:'File too large (max. 650 KB).',badType:'Unsupported format. Please use PDF, JPG or PNG.',noDocs:'No documents yet.',del:'Delete',open:'Open',
+docs:'Documents (CV, certificates, seaman book, passport)',docsHint:'PDF/JPG/PNG, max. 650 KB per file. Photos are resized automatically on upload.',upload:'Upload document',tooBig:'File too large (max. 650 KB).',accH:'Privacy & account',accP:'Under Indonesia\'s Personal Data Protection Law (No. 27/2022), you can delete your account together with your profile and uploaded documents. Invoices and transaction records the company must retain are kept.',accBtn:'Delete my account',accWarn:'Your account, profile and all documents will be permanently deleted and cannot be recovered. Continue?',accYes:'Yes, delete permanently',accNo:'Cancel',accDone:'Your account has been deleted. Thank you for using the OSC Portal.',accRelogin:'For security, please sign out and sign in again, then repeat the account deletion.',badType:'Unsupported format. Please use PDF, JPG or PNG.',noDocs:'No documents yet.',del:'Delete',open:'Open',
 interviews:'Interview schedule',noInterviews:'No interviews scheduled yet.',join:'Join Video Call',
 st_baru:'New',st_disaring:'Under review',st_shortlist:'Shortlisted',st_interview:'Interview',st_diterima:'Accepted',st_ditolak:'Not suitable',
 prTitle:'Principal Dashboard',reqNew:'Submit a crew request',vessel:'Vessel name / type',rank:'Rank required',qty:'Quantity',joinDate:'Joining date',salary:'Salary range (optional)',send:'Send request',reqSent:'Request sent. The OSC team will contact you.',
@@ -277,6 +277,33 @@ function interviewsHtml(list, who) {
 const wireJoin = root => root.querySelectorAll('[data-join]').forEach(a => a.addEventListener('click', () => track('meet_join')));
 
 /* ---------------- Dasbor crew ---------------- */
+/* ---------------- Hapus akun (UU PDP) ---------------- */
+const accountCard = () => `<div class="card" id="acc"><h2>${t('accH')}</h2><p class="muted">${t('accP')}</p><div id="accz"><button class="btn small danger" type="button" id="accb">${t('accBtn')}</button></div><div id="accm"></div></div>`;
+function wireAccountDelete(role) {
+  const z = $('#accz'); if (!z) return;
+  $('#accb').addEventListener('click', () => {
+    z.innerHTML = `<div class="msg err">${t('accWarn')}</div><div class="row" style="margin-top:8px"><button class="btn small danger" type="button" id="accy">${t('accYes')}</button><button class="btn small line" type="button" id="accn">${t('accNo')}</button></div>`;
+    $('#accn').addEventListener('click', () => { z.innerHTML = `<button class="btn small danger" type="button" id="accb">${t('accBtn')}</button>`; wireAccountDelete(role); });
+    $('#accy').addEventListener('click', async () => {
+      const u = auth.currentUser; if (!u) return; $('#accy').disabled = true;
+      try {
+        if (role === 'crew') {
+          const fs = await getDocs(collection(db,'crews',u.uid,'files'));
+          for (const f of fs.docs) await deleteDoc(f.ref);
+          await deleteDoc(doc(db,'crews',u.uid)).catch(()=>{});
+        } else {
+          const rq = await getDocs(query(collection(db,'requests'), where('principalUid','==',u.uid)));
+          for (const r of rq.docs) if (r.data().status === 'baru') await deleteDoc(r.ref);
+        }
+        await deleteDoc(doc(db,'users',u.uid));
+        try { await deleteUser(u); }
+        catch (x) { if (x && x.code === 'auth/requires-recent-login') { note($('#accm'),'err',t('accRelogin')); return; } throw x; }
+        track('account_deleted');
+        $('#app').innerHTML = `<div class="card"><div class="msg ok">${t('accDone')}</div></div>`;
+      } catch (x) { $('#accy') && ($('#accy').disabled = false); note($('#accm'),'err',errText(x)); }
+    });
+  });
+}
 async function renderCrew() {
   const uid = USER.uid;
   let c = {}; try { const s = await getDoc(doc(db,'crews',uid)); c = s.exists() ? s.data() : {}; } catch (e) {}
@@ -296,7 +323,8 @@ async function renderCrew() {
     <div style="margin-top:12px"><label for="p_nt">${t('notes')}</label><textarea id="p_nt">${esc(c.notes)}</textarea></div>
     <div id="pm"></div><button class="btn" type="submit" style="margin-top:12px">${t('save')}</button></form>
   <div class="card"><h2>${t('docs')}</h2><p class="muted">${t('docsHint')}</p><div id="fl"></div>
-    <label class="btn gold" style="margin-top:8px;width:max-content">${t('upload')}<input type="file" id="fu" accept="application/pdf,image/*" hidden></label><div id="fm"></div></div>`;
+    <label class="btn gold" style="margin-top:8px;width:max-content">${t('upload')}<input type="file" id="fu" accept="application/pdf,image/*" hidden></label><div id="fm"></div></div>${accountCard()}`;
+  wireAccountDelete('crew');
   $('#pf').addEventListener('submit', async e => { e.preventDefault();
     const data = { position: $('#p_pos').value.trim(), dept: $('#p_dept').value, expYears: $('#p_exp').value, lastVessel: $('#p_vsl').value.trim(), availableFrom: $('#p_av').value, phone: $('#p_ph').value.trim(),
       certs: [...document.querySelectorAll('input[name=cert]:checked')].map(x=>x.value), notes: $('#p_nt').value.trim(), name: PROFILE.name, email: USER.email, updatedAt: serverTimestamp() };
@@ -336,7 +364,8 @@ async function renderPrincipal(VIEW) {
     <div class="grid3" style="margin-top:12px"><div><label for="r_d">${t('joinDate')}</label><input id="r_d" type="date"></div><div><label for="r_s">${t('salary')}</label><input id="r_s"></div><div></div></div>
     <div style="margin-top:12px"><label for="r_n">${t('notes')}</label><textarea id="r_n"></textarea></div><div id="rm"></div><button class="btn gold" type="submit" style="margin-top:12px">${t('send')}</button></form>
   <div class="card"><h2>${t('myReqs')}</h2><div id="reqs"></div></div>
-  <div class="card"><h2>${t('invoices')}</h2><div id="invs"></div></div>`;
+  <div class="card"><h2>${t('invoices')}</h2><div id="invs"></div></div>${VIEW?'':accountCard()}`;
+  if (!VIEW) wireAccountDelete('principal');
   $('#rf').addEventListener('submit', async e => { e.preventDefault(); const v = $('#r_v').value.trim(), r = $('#r_r').value.trim(); if (!v || !r) return;
     try { await addDoc(collection(db,'requests'), { principalUid: uid, principalName: PROFILE_.company || PROFILE_.name, email: (VIEW ? VIEW.p.email : USER.email), phone: PROFILE_.phone||'', vessel: v, rank: r, qty: Number($('#r_q').value||1), joinDate: $('#r_d').value, salary: $('#r_s').value.trim(), notes: $('#r_n').value.trim(), status: 'baru', createdAt: serverTimestamp() });
       e.target.reset(); note($('#rm'),'ok',t('reqSent')); track('principal_request'); loadReqs(); } catch (x) { note($('#rm'),'err',errText(x)); } });
