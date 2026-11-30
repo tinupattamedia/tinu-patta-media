@@ -1,0 +1,22 @@
+name: Firestore rules tests
+on:
+  pull_request:
+    paths: ['firebase/**', '.github/workflows/firestore-rules.yml']
+  push:
+    branches: ['claude/**']
+    paths: ['firebase/**', '.github/workflows/firestore-rules.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: firebase } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: npm install --no-audit --no-fund
+      - run: npm test
