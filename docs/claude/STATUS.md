@@ -1,6 +1,6 @@
 # Status pekerjaan teknis Claude — osc-crew.com
 
-Diperbarui: 30 November 2026, 19.30 WITA. Kategori: **Berhasil** (ada bukti uji), **Dikembangkan**, **Belum diuji**, **Kendala**.
+Diperbarui: 30 November 2026, 19.35 WITA. Kategori: **Berhasil** (ada bukti uji), **Dikembangkan**, **Belum diuji**, **Kendala**.
 
 ## Berhasil (berjalan di produksi, diuji di browser)
 
@@ -17,11 +17,12 @@ Diperbarui: 30 November 2026, 19.30 WITA. Kategori: **Berhasil** (ada bukti uji)
 | Tagihan + link pembayaran Midtrans + keterangan lunas + batalkan lunas | Tagihan uji dibuat, ditandai lunas, dibatalkan |
 | Pratinjau admin tampilan principal (`?viewAs=`) | Diuji dengan akun uji Midtrans |
 | Google Business Profile "PT Osher Samudra Crewing" | Terverifikasi, nama baru disetujui Google |
+| Aturan Firestore diperketat (aktif sejak 30 Nov 2026 19.24 WITA) | 11/11 uji emulator (Actions run 46407620711) + 15 uji langsung di produksi dengan akun sintetis yang lalu dihapus — lihat audit |
+| Unggah dokumen: foto otomatis JPEG & diperkecil | Kode tayang di produksi (PR #1); unggahan PDF diuji lewat API |
 
 ## Dikembangkan (branch `claude/technical-development`, belum di produksi)
 
-- Aturan Firestore yang diperketat — lihat `SECURITY-AUDIT-2026-11-30.md`.
-- Uji otomatis aturan Firestore (`firebase/test/rules.test.mjs`) + workflow GitHub Actions — **11/11 lulus** di emulator (Actions run 46407620711). Aturan belum dipublikasikan ke Firebase produksi; menunggu persetujuan Direktur di PR #1.
+- Tombol "Hapus akun saya" di portal (issue #3); aturan pendukungnya sudah aktif.
 
 ## Belum diuji
 
