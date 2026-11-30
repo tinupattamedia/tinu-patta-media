@@ -187,7 +187,9 @@ onAuthStateChanged(auth, async u => {
 function route() {
   applyStatic();
   if (!USER) return renderAuth();
-  if (isAdmin()) return renderAdmin();
+  if (isAdmin()) { const va = new URLSearchParams(location.search).get('viewAs');
+    if (va) return getDoc(doc(db,'users',va)).then(d => d.exists() && d.data().role==='principal' ? renderPrincipal({uid:va, p:d.data()}) : renderAdmin()).catch(() => renderAdmin());
+    return renderAdmin(); }
   if (!PROFILE) return renderCompleteProfile();
   if (PROFILE.role === 'crew') return renderCrew();
   if (PROFILE.role === 'principal') return renderPrincipal();
@@ -312,9 +314,9 @@ async function renderCrew() {
 }
 
 /* ---------------- Dasbor principal ---------------- */
-async function renderPrincipal() {
-  const uid = USER.uid;
-  $('#app').innerHTML = `<div class="hero"><h1>${t('prTitle')}</h1><p>${esc(PROFILE.company || PROFILE.name)}</p></div>
+async function renderPrincipal(VIEW) {
+  const uid = VIEW ? VIEW.uid : USER.uid; const PROFILE_ = VIEW ? VIEW.p : PROFILE;
+  $('#app').innerHTML = `${VIEW?`<div class="msg info">Pratinjau admin: tampilan portal principal ${esc(PROFILE_.company||PROFILE_.name)}. <a href="/portal/">Kembali ke dasbor admin</a></div>`:''}<div class="hero"><h1>${t('prTitle')}</h1><p>${esc(PROFILE_.company || PROFILE_.name)}</p></div>
   <div class="card"><h2>${t('interviews')}</h2><div id="ivs"><p class="muted">${t('loading')}</p></div></div>
   <div class="card"><h2>${t('candidates')}</h2><div id="cands"><p class="muted">${t('loading')}</p></div></div>
   <form class="card" id="rf"><h2>${t('reqNew')}</h2>
@@ -324,7 +326,7 @@ async function renderPrincipal() {
   <div class="card"><h2>${t('myReqs')}</h2><div id="reqs"></div></div>
   <div class="card"><h2>${t('invoices')}</h2><div id="invs"></div></div>`;
   $('#rf').addEventListener('submit', async e => { e.preventDefault(); const v = $('#r_v').value.trim(), r = $('#r_r').value.trim(); if (!v || !r) return;
-    try { await addDoc(collection(db,'requests'), { principalUid: uid, principalName: PROFILE.company || PROFILE.name, email: USER.email, phone: PROFILE.phone||'', vessel: v, rank: r, qty: Number($('#r_q').value||1), joinDate: $('#r_d').value, salary: $('#r_s').value.trim(), notes: $('#r_n').value.trim(), status: 'baru', createdAt: serverTimestamp() });
+    try { await addDoc(collection(db,'requests'), { principalUid: uid, principalName: PROFILE_.company || PROFILE_.name, email: (VIEW ? VIEW.p.email : USER.email), phone: PROFILE_.phone||'', vessel: v, rank: r, qty: Number($('#r_q').value||1), joinDate: $('#r_d').value, salary: $('#r_s').value.trim(), notes: $('#r_n').value.trim(), status: 'baru', createdAt: serverTimestamp() });
       e.target.reset(); note($('#rm'),'ok',t('reqSent')); track('principal_request'); loadReqs(); } catch (x) { note($('#rm'),'err',errText(x)); } });
   const loadReqs = async () => { const s = await getDocs(query(collection(db,'requests'), where('principalUid','==',uid))); const l = s.docs.map(d=>d.data());
     $('#reqs').innerHTML = l.length ? `<div class="scroll"><table><thead><tr><th>${t('vessel')}</th><th>${t('rank')}</th><th>${t('qty')}</th><th>${t('joinDate')}</th><th>${t('status')}</th></tr></thead><tbody>${l.map(r=>`<tr><td>${esc(r.vessel)}</td><td>${esc(r.rank)}</td><td>${esc(r.qty)}</td><td>${esc(r.joinDate||'-')}</td><td>${stBadge(r.status)}</td></tr>`).join('')}</tbody></table></div>` : `<p class="muted">${t('noReqs')}</p>`; };
@@ -396,7 +398,7 @@ async function renderAdmin() {
     pane.querySelectorAll('[data-link]').forEach(b => b.addEventListener('click', async () => { const cur = (invs.find(x=>x.id===b.dataset.link)||{}).payLink || ''; const v = window.prompt(t('payLinkHint'), cur); if (v === null) return; const pl = v.trim(); if (pl && !/^https:\/\//.test(pl)) { window.alert(t('badLink')); return; } await updateDoc(doc(db,'invoices',b.dataset.link), {payLink: pl}); renderAdmin(); }));
   }
   if (ADMIN_TAB === 'users') {
-    pane.innerHTML = `<div class="scroll"><table><thead><tr><th>${t('name')}</th><th>${t('role')}</th><th>${t('company')}</th><th>${t('contact')}</th><th>${t('joined')}</th></tr></thead><tbody>${users.map(u=>`<tr><td>${esc(u.name)}</td><td>${esc(u.role==='crew'?t('crew'):t('principal'))}</td><td>${esc(u.company||'-')} ${u.country?`<div class="muted">${esc(u.country)}</div>`:''}</td><td>${esc(u.email)}<div class="muted">${esc(u.phone||'')}</div></td><td>${fmtDate(u.createdAt)}</td></tr>`).join('')}</tbody></table></div>`;
+    pane.innerHTML = `<div class="scroll"><table><thead><tr><th>${t('name')}</th><th>${t('role')}</th><th>${t('company')}</th><th>${t('contact')}</th><th>${t('joined')}</th></tr></thead><tbody>${users.map(u=>`<tr><td>${esc(u.name)}</td><td>${esc(u.role==='crew'?t('crew'):t('principal'))}</td><td>${esc(u.company||'-')} ${u.country?`<div class="muted">${esc(u.country)}</div>`:''}</td><td>${esc(u.email)}<div class="muted">${esc(u.phone||'')}</div></td><td>${fmtDate(u.createdAt)}${u.role==='principal'?` <a class="btn small line" href="?viewAs=${esc(u.uid)}">Pratinjau</a>`:''}</td></tr>`).join('')}</tbody></table></div>`;
   }
   } catch (x) { note(pane,'err',errText(x)); }
 }
