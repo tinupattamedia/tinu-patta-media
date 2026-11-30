@@ -1,6 +1,6 @@
 # Status pekerjaan teknis Claude — osc-crew.com
 
-Diperbarui: 30 November 2026, 19.35 WITA. Kategori: **Berhasil** (ada bukti uji), **Dikembangkan**, **Belum diuji**, **Kendala**.
+Diperbarui: 30 November 2026, 19.50 WITA. Kategori: **Berhasil** (ada bukti uji), **Dikembangkan**, **Belum diuji**, **Kendala**.
 
 ## Berhasil (berjalan di produksi, diuji di browser)
 
@@ -18,16 +18,17 @@ Diperbarui: 30 November 2026, 19.35 WITA. Kategori: **Berhasil** (ada bukti uji)
 | Pratinjau admin tampilan principal (`?viewAs=`) | Diuji dengan akun uji Midtrans |
 | Google Business Profile "PT Osher Samudra Crewing" | Terverifikasi, nama baru disetujui Google |
 | Aturan Firestore diperketat (aktif sejak 30 Nov 2026 19.24 WITA) | 11/11 uji emulator (Actions run 46407620711) + 15 uji langsung di produksi dengan akun sintetis yang lalu dihapus — lihat audit |
-| Unggah dokumen: foto otomatis JPEG & diperkecil | Kode tayang di produksi (PR #1); unggahan PDF diuji lewat API |
+| Unggah dokumen: foto otomatis JPEG & diperkecil | Uji UI: PNG 2400×1800 sintetis → JPG 374 KB tersimpan |
+| Tombol "Hapus akun saya" crew & principal (PR #9, issue #3) | Uji UI dengan akun crew sintetis: dokumen, profil, dan akun login terhapus (dicek di Firestore & Authentication) |
+| API key Firebase dibatasi ke osc-crew.com, www, firebaseapp.com, web.app (issue #4) | Tersimpan di Google Cloud Console ("HTTP referrers, 25 APIs") — **uji login setelah pembatasan belum dilakukan** (Chrome terputus) |
 
 ## Dikembangkan (branch `claude/technical-development`, belum di produksi)
 
-- Tombol "Hapus akun saya" di portal (issue #3); aturan pendukungnya sudah aktif.
 
 ## Belum diuji
 
 - Alur penuh calon crew dan principal dengan akun terpisah (daftar → unggah dokumen → permintaan → interview → tagihan → bayar).
-- Pembatasan API key Firebase dan App Check.
+- App Check (reCAPTCHA) untuk portal.
 - Pembayaran Midtrans produksi (akun masih ditinjau Midtrans sejak 30 Nov 2026).
 
 ## Kendala
