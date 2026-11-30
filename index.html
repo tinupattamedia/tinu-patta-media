@@ -111,6 +111,13 @@ nav ul a.cv{background:var(--navy);color:#fff}
 footer{padding:24px max(5vw,16px);font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
 @media(max-width:900px){.hero .wrap,.media,.contact .wrap{grid-template-columns:minmax(0,1fr)}.grid3,.group,.leaders{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}nav ul{margin:0;width:100%}.plate{max-width:360px}}
 @media(max-width:600px){.fig{min-height:340px}.steps{grid-template-columns:minmax(0,1fr)}nav ul a{padding:8px 9px;font-size:14px}.person{grid-template-columns:110px minmax(0,1fr)}.person img{width:110px;height:116px}.brand small{display:none}}
+.price{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:22px}
+.price .card{display:flex;flex-direction:column;gap:6px}
+.price .amt{font:700 24px Montserrat,sans-serif;color:var(--royal)}
+.price .per{font-size:14px;color:var(--mute)}
+.paynote{margin-top:18px;font-size:15px;color:var(--mute)}
+@media(max-width:900px){.price{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.price{grid-template-columns:minmax(0,1fr)}}
 .lang{display:flex;border:2px solid var(--navy);border-radius:8px;overflow:hidden;flex:none}
 .lang button{min-width:48px;min-height:40px;border:0;background:#fff;color:var(--navy);font:700 14px Montserrat,sans-serif;cursor:pointer}
 .lang button[aria-pressed=true]{background:var(--navy);color:#fff}
@@ -138,6 +145,7 @@ dialog#installHelp p{font-size:16px}
   <a class="brand" href="#beranda"><img src="img/mark.png" alt="Logo OSC" width="80" height="46"><span>OSHER<small>SAMUDRA CREWING</small></span></a>
   <ul>
     <li><a data-i18n="nav_services" href="#layanan">Layanan</a></li>
+    <li><a data-i18n="nav_price" href="#tarif">Tarif</a></li>
     <li><a data-i18n="nav_leaders" href="#pimpinan">Pimpinan</a></li>
     <li><a data-i18n="nav_flow" href="#alur">Alur informasi</a></li>
     <li><a href="#media">Media</a></li>
@@ -182,6 +190,20 @@ dialog#installHelp p{font-size:16px}
     <div class="card"><h3 data-i18n="svc2_h">Penempatan tenaga kerja</h3><p data-i18n="svc2_p">Penyediaan tenaga kerja untuk usaha di dalam negeri, terutama sektor maritim, pelabuhan, dan industri pendukungnya.</p><span class="k">KBLI 78101</span></div>
     <div class="card"><h3 data-i18n="svc3_h">Pengembangan SDM maritim</h3><p data-i18n="svc3_p">Kami memandang crew sebagai aset jangka panjang: seleksi yang cermat, pembinaan, dan hubungan kerja yang berkelanjutan.</p><span data-i18n="svc3_k" class="k">Komitmen kemitraan</span></div>
   </div>
+</div></section>
+
+<section class="band" id="tarif" style="border-top:1px solid var(--line)"><div class="wrap">
+  <div class="rule"></div>
+  <h2 data-i18n="pr_h">Tarif layanan</h2>
+  <p data-i18n="pr_lead" class="lead">Harga dalam Rupiah (IDR) untuk principal dan perusahaan pelayaran. Rentang layanan Rp5.000.000 sampai Rp50.000.000.</p>
+  <div class="price">
+    <div class="card"><h3 data-i18n="pr1_h">Rekrutmen &amp; seleksi crew</h3><div class="amt">Rp5.000.000</div><div data-i18n="pr_pc" class="per">per crew</div><p data-i18n="pr1_p">Pencarian kandidat, verifikasi sertifikat, wawancara, dan shortlist.</p></div>
+    <div class="card"><h3 data-i18n="pr2_h">Dokumen &amp; deployment crew</h3><div class="amt">Rp7.500.000</div><div data-i18n="pr_pc2" class="per">per crew</div><p data-i18n="pr2_p">Pengurusan dokumen pelaut, sign on, dan pemberangkatan ke kapal.</p></div>
+    <div class="card"><h3 data-i18n="pr3_h">Manajemen crew bulanan</h3><div class="amt">Rp15.000.000</div><div data-i18n="pr_pv" class="per">per kapal / bulan</div><p data-i18n="pr3_p">Rotasi crew, administrasi, dan pendampingan selama kontrak berjalan.</p></div>
+    <div class="card"><h3 data-i18n="pr4_h">Paket manning penuh</h3><div class="amt">Rp50.000.000</div><div data-i18n="pr_pk" class="per">per kapal</div><p data-i18n="pr4_p">Penyediaan seluruh awak satu kapal, dari rekrutmen sampai di atas kapal.</p></div>
+  </div>
+  <p data-i18n="pr_pay" class="paynote">Cara memesan: daftar sebagai principal di Portal OSC, ajukan permintaan crew, lalu bayar tagihan secara online melalui Midtrans (Virtual Account BNI/BSI dan bank lain, QRIS, GoPay).</p>
+  <p><a class="btn" href="/portal/" data-i18n="pr_btn">Pesan lewat Portal OSC</a></p>
 </div></section>
 
 <section class="band alt" id="pimpinan"><div class="wrap">
@@ -283,6 +305,23 @@ dialog#installHelp p{font-size:16px}
 <script>
 {
 const EN = {
+"nav_price": "Pricing",
+"pr_h": "Service pricing",
+"pr_lead": "Prices in Indonesian Rupiah (IDR) for principals and shipping companies. Services range from IDR 5,000,000 to IDR 50,000,000.",
+"pr1_h": "Crew recruitment & selection",
+"pr1_p": "Candidate search, certificate verification, interviews and shortlisting.",
+"pr2_h": "Crew documents & deployment",
+"pr2_p": "Seafarer document processing, sign-on and travel to the vessel.",
+"pr3_h": "Monthly crew management",
+"pr3_p": "Crew rotation, administration and support throughout the contract.",
+"pr4_h": "Full manning package",
+"pr4_p": "A complete crew for one vessel, from recruitment to onboard.",
+"pr_pc": "per crew",
+"pr_pc2": "per crew",
+"pr_pv": "per vessel / month",
+"pr_pk": "per vessel",
+"pr_pay": "How to order: register as a principal on the OSC Portal, submit a crew request, then pay the invoice online through Midtrans (BNI/BSI and other bank virtual accounts, QRIS, GoPay).",
+"pr_btn": "Order through the OSC Portal",
 "nav_portal": "Portal Login",
 "install": "Install OSC App",
 "ih_title": "Install the OSC app on your phone",
