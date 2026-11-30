@@ -108,7 +108,7 @@ needConsent:'Mohon centang persetujuan data pribadi.',chooseRole:'Lengkapi akun 
 or:'atau',
 crewTitle:'Dasbor Calon Crew',status:'Status lamaran',profile:'Profil & pengalaman',position:'Posisi yang dilamar',dept:'Departemen',deck:'Dek',engine:'Mesin',catering:'Catering / Galley',other:'Lainnya',
 expYears:'Pengalaman di kapal (tahun)',lastVessel:'Jenis kapal terakhir',avail:'Siap bergabung mulai',certs:'Sertifikat yang dimiliki',notes:'Catatan tambahan',
-docs:'Dokumen (CV, sertifikat, Buku Pelaut, paspor)',docsHint:'Format PDF/JPG/PNG, maks. 650 KB per file. Foto dokumen bisa dikecilkan dulu sebelum diunggah.',upload:'Unggah dokumen',tooBig:'File terlalu besar (maks. 650 KB).',noDocs:'Belum ada dokumen.',del:'Hapus',open:'Buka',
+docs:'Dokumen (CV, sertifikat, Buku Pelaut, paspor)',docsHint:'Format PDF/JPG/PNG, maks. 650 KB per file. Foto otomatis diperkecil saat diunggah.',upload:'Unggah dokumen',tooBig:'File terlalu besar (maks. 650 KB).',badType:'Format tidak didukung. Gunakan PDF, JPG, atau PNG.',noDocs:'Belum ada dokumen.',del:'Hapus',open:'Buka',
 interviews:'Jadwal interview',noInterviews:'Belum ada jadwal interview.',join:'Gabung Video Call',
 st_baru:'Baru',st_disaring:'Sedang disaring',st_shortlist:'Masuk shortlist',st_interview:'Interview',st_diterima:'Diterima',st_ditolak:'Belum sesuai',
 prTitle:'Dasbor Principal',reqNew:'Ajukan permintaan crew',vessel:'Nama / jenis kapal',rank:'Jabatan yang dibutuhkan',qty:'Jumlah',joinDate:'Tanggal joining',salary:'Kisaran gaji (opsional)',send:'Kirim permintaan',reqSent:'Permintaan terkirim. Tim OSC akan menghubungi Anda.',
@@ -128,7 +128,7 @@ needConsent:'Please tick the personal data consent.',chooseRole:'Complete your a
 or:'or',
 crewTitle:'Crew Candidate Dashboard',status:'Application status',profile:'Profile & experience',position:'Position applied for',dept:'Department',deck:'Deck',engine:'Engine',catering:'Catering / Galley',other:'Other',
 expYears:'Sea experience (years)',lastVessel:'Last vessel type',avail:'Available from',certs:'Certificates held',notes:'Additional notes',
-docs:'Documents (CV, certificates, seaman book, passport)',docsHint:'PDF/JPG/PNG, max. 650 KB per file. Photos of documents can be resized before uploading.',upload:'Upload document',tooBig:'File too large (max. 650 KB).',noDocs:'No documents yet.',del:'Delete',open:'Open',
+docs:'Documents (CV, certificates, seaman book, passport)',docsHint:'PDF/JPG/PNG, max. 650 KB per file. Photos are resized automatically on upload.',upload:'Upload document',tooBig:'File too large (max. 650 KB).',badType:'Unsupported format. Please use PDF, JPG or PNG.',noDocs:'No documents yet.',del:'Delete',open:'Open',
 interviews:'Interview schedule',noInterviews:'No interviews scheduled yet.',join:'Join Video Call',
 st_baru:'New',st_disaring:'Under review',st_shortlist:'Shortlisted',st_interview:'Interview',st_diterima:'Accepted',st_ditolak:'Not suitable',
 prTitle:'Principal Dashboard',reqNew:'Submit a crew request',vessel:'Vessel name / type',rank:'Rank required',qty:'Quantity',joinDate:'Joining date',salary:'Salary range (optional)',send:'Send request',reqSent:'Request sent. The OSC team will contact you.',
@@ -296,7 +296,7 @@ async function renderCrew() {
     <div style="margin-top:12px"><label for="p_nt">${t('notes')}</label><textarea id="p_nt">${esc(c.notes)}</textarea></div>
     <div id="pm"></div><button class="btn" type="submit" style="margin-top:12px">${t('save')}</button></form>
   <div class="card"><h2>${t('docs')}</h2><p class="muted">${t('docsHint')}</p><div id="fl"></div>
-    <label class="btn gold" style="margin-top:8px;width:max-content">${t('upload')}<input type="file" id="fu" accept=".pdf,image/*" hidden></label><div id="fm"></div></div>`;
+    <label class="btn gold" style="margin-top:8px;width:max-content">${t('upload')}<input type="file" id="fu" accept="application/pdf,image/*" hidden></label><div id="fm"></div></div>`;
   $('#pf').addEventListener('submit', async e => { e.preventDefault();
     const data = { position: $('#p_pos').value.trim(), dept: $('#p_dept').value, expYears: $('#p_exp').value, lastVessel: $('#p_vsl').value.trim(), availableFrom: $('#p_av').value, phone: $('#p_ph').value.trim(),
       certs: [...document.querySelectorAll('input[name=cert]:checked')].map(x=>x.value), notes: $('#p_nt').value.trim(), name: PROFILE.name, email: USER.email, updatedAt: serverTimestamp() };
@@ -304,10 +304,22 @@ async function renderCrew() {
   const loadFiles = async () => { const f = await listFiles(uid); $('#fl').innerHTML = filesHtml(f, true);
     $('#fl').querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', async () => { await deleteDoc(doc(db,'crews',uid,'files',b.dataset.del)); loadFiles(); })); };
   loadFiles();
-  $('#fu').addEventListener('change', async e => { const file = e.target.files[0]; e.target.value=''; if (!file) return;
+  $('#fu').addEventListener('change', async e => { let file = e.target.files[0]; e.target.value=''; if (!file) return;
+    let type = file.type, name = file.name;
+    if (type !== 'application/pdf') {
+      // Foto dokumen: ubah ke JPEG dan perkecil otomatis (juga HEIC bila browser mampu membacanya)
+      let bmp; try { bmp = await createImageBitmap(file); } catch (x) { return note($('#fm'),'err',t('badType')); }
+      let w = bmp.width, h = bmp.height, k = Math.min(1, 1800 / Math.max(w, h)); w = Math.round(w*k); h = Math.round(h*k);
+      const cv = document.createElement('canvas'); let blob = null;
+      for (let q = 0.85, i = 0; i < 8; i++) { cv.width = w; cv.height = h; cv.getContext('2d').drawImage(bmp, 0, 0, w, h);
+        blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', q)); if (blob && blob.size <= MAX_FILE) break;
+        if (q > 0.55) q -= 0.1; else { w = Math.round(w*0.8); h = Math.round(h*0.8); } }
+      if (!blob) return note($('#fm'),'err',t('badType'));
+      file = blob; type = 'image/jpeg'; name = name.replace(/\.[^.]+$/, '') + '.jpg';
+    }
     if (file.size > MAX_FILE) return note($('#fm'),'err',t('tooBig'));
     const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
-    try { await addDoc(collection(db,'crews',uid,'files'), { name: file.name, type: file.type, size: file.size, data, createdAt: serverTimestamp() }); $('#fm').innerHTML=''; loadFiles(); track('crew_doc_upload'); }
+    try { await addDoc(collection(db,'crews',uid,'files'), { name: name.slice(0,200), type, size: file.size, data, createdAt: serverTimestamp() }); $('#fm').innerHTML=''; loadFiles(); track('crew_doc_upload'); }
     catch (x) { note($('#fm'),'err',errText(x)); } });
   try { const s = await getDocs(query(collection(db,'interviews'), where('crewUid','==',uid))); $('#ivs').innerHTML = interviewsHtml(s.docs.map(d=>d.data()),'crew'); wireJoin($('#ivs')); }
   catch (x) { $('#ivs').innerHTML = `<p class="muted">${t('noInterviews')}</p>`; }
