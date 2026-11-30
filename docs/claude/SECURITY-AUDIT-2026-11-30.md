@@ -21,12 +21,12 @@ Status per temuan memakai empat kategori protokol: **Berhasil** (ada bukti uji),
 
 | # | Temuan | Risiko | Tindakan | Status |
 |---|---|---|---|---|
-| 1 | Pengguna bisa menambah field bebas pada dokumen `users`, `crews`, `requests` (tidak ada daftar field yang diizinkan) | Sedang — data sampah, penyamaran field seperti `approved` | Aturan usulan memakai `keys().hasOnly([...])` dan batas panjang teks | Dikembangkan (uji di CI) |
-| 2 | Email pada profil tidak dicocokkan dengan email akun | Sedang — principal bisa menampilkan email perusahaan lain | Aturan usulan mewajibkan `email == request.auth.token.email` | Dikembangkan (uji di CI) |
-| 3 | Principal dengan email belum terverifikasi bisa mengirim permintaan crew | Sedang — spam/permintaan palsu | Aturan usulan mewajibkan email terverifikasi untuk membuat `requests` | Dikembangkan (uji di CI) |
-| 4 | Unggahan dokumen hanya dibatasi ukuran, tidak dibatasi jenis | Sedang — file HTML/skrip bisa disimpan lalu dibuka orang lain | Aturan usulan hanya menerima PDF/JPEG/PNG/WebP, dicek dari `type` dan awalan data URL | Dikembangkan (uji di CI) |
-| 5 | Pengguna tidak bisa menghapus profilnya sendiri | Kepatuhan UU PDP No. 27/2022 (hak penghapusan) | Aturan usulan mengizinkan pemilik menghapus `users/{uid}` dan `crews/{uid}`; tombol "Hapus akun saya" di portal masih perlu dibuat | Dikembangkan |
-| 6 | Link pembayaran tagihan tidak dibatasi domain di server | Rendah (hanya admin yang menulis) — mencegah phishing bila akun admin disalahgunakan | Aturan usulan hanya menerima `https://app.midtrans.com/` dan `https://app.sandbox.midtrans.com/` | Dikembangkan (uji di CI) |
+| 1 | Pengguna bisa menambah field bebas pada dokumen `users`, `crews`, `requests` (tidak ada daftar field yang diizinkan) | Sedang — data sampah, penyamaran field seperti `approved` | Aturan usulan memakai `keys().hasOnly([...])` dan batas panjang teks | Dikembangkan — lulus uji CI (run 46407620711, 11/11) |
+| 2 | Email pada profil tidak dicocokkan dengan email akun | Sedang — principal bisa menampilkan email perusahaan lain | Aturan usulan mewajibkan `email == request.auth.token.email` | Dikembangkan — lulus uji CI (run 46407620711, 11/11) |
+| 3 | Principal dengan email belum terverifikasi bisa mengirim permintaan crew | Sedang — spam/permintaan palsu | Aturan usulan mewajibkan email terverifikasi untuk membuat `requests` | Dikembangkan — lulus uji CI (run 46407620711, 11/11) |
+| 4 | Unggahan dokumen hanya dibatasi ukuran, tidak dibatasi jenis | Sedang — file HTML/skrip bisa disimpan lalu dibuka orang lain | Aturan usulan hanya menerima PDF/JPEG/PNG/WebP, dicek dari `type` dan awalan data URL | Dikembangkan — lulus uji CI (run 46407620711, 11/11) |
+| 5 | Pengguna tidak bisa menghapus profilnya sendiri | Kepatuhan UU PDP No. 27/2022 (hak penghapusan) | Aturan usulan mengizinkan pemilik menghapus `users/{uid}` dan `crews/{uid}`; tombol "Hapus akun saya" di portal masih perlu dibuat | Dikembangkan — aturan lulus uji CI; tombol portal belum dibuat |
+| 6 | Link pembayaran tagihan tidak dibatasi domain di server | Rendah (hanya admin yang menulis) — mencegah phishing bila akun admin disalahgunakan | Aturan usulan hanya menerima `https://app.midtrans.com/` dan `https://app.sandbox.midtrans.com/` | Dikembangkan — lulus uji CI (run 46407620711, 11/11) |
 | 7 | Satu akun admin tunggal berbasis email | Sedang — bila akun Google admin diretas, seluruh data terbuka | Wajibkan verifikasi 2 langkah di akun Google admin; ke depan pindah ke custom claims dan peran staf terpisah | Belum diuji (perlu tindakan Direktur) |
 | 8 | API key Firebase belum dibatasi referrer | Rendah–sedang — key bisa dipakai dari domain lain untuk membuat akun palsu | Batasi key di Google Cloud Console ke `osc-crew.com/*` dan domain Firebase; aktifkan App Check (reCAPTCHA Enterprise) | Belum diuji |
 | 9 | Tidak ada Content-Security-Policy | Sedang — memperkecil dampak XSS | GitHub Pages tidak mendukung header; rencana: `<meta http-equiv="Content-Security-Policy">` untuk portal (tanpa embed pihak ketiga) setelah daftar domain diuji | Dikembangkan |
@@ -44,3 +44,8 @@ Status per temuan memakai empat kategori protokol: **Berhasil** (ada bukti uji),
 ## Hal yang tidak boleh masuk repository
 
 Repository ini publik. Jangan menyimpan: data kandidat, password akun uji, kunci server Midtrans, token API, atau bukti pengujian berisi data pribadi. Konfigurasi Firebase Web (apiKey, appId) memang publik dan boleh ada di kode.
+
+## Catatan kompatibilitas sebelum publikasi
+
+- Portal menerima `accept=".pdf,image/*"`; foto HEIC/GIF dari ponsel akan ditolak aturan baru. Portal perlu menampilkan pesan yang jelas atau mengonversi ke JPEG sebelum unggah.
+- Akun uji Midtrans (email belum diverifikasi) tetap bisa login dan membayar tagihan, tetapi tidak bisa mengirim permintaan crew baru.
