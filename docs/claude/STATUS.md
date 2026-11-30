@@ -20,7 +20,7 @@ Diperbarui: 30 November 2026, 19.50 WITA. Kategori: **Berhasil** (ada bukti uji)
 | Aturan Firestore diperketat (aktif sejak 30 Nov 2026 19.24 WITA) | 11/11 uji emulator (Actions run 46407620711) + 15 uji langsung di produksi dengan akun sintetis yang lalu dihapus — lihat audit |
 | Unggah dokumen: foto otomatis JPEG & diperkecil | Uji UI: PNG 2400×1800 sintetis → JPG 374 KB tersimpan |
 | Tombol "Hapus akun saya" crew & principal (PR #9, issue #3) | Uji UI dengan akun crew sintetis: dokumen, profil, dan akun login terhapus (dicek di Firestore & Authentication) |
-| API key Firebase dibatasi ke osc-crew.com, www, firebaseapp.com, web.app (issue #4) | Tersimpan di Google Cloud Console ("HTTP referrers, 25 APIs") — **uji login setelah pembatasan belum dilakukan** (Chrome terputus) |
+| API key Firebase dibatasi ke osc-crew.com, www, firebaseapp.com, web.app (issue #4) | Uji 30 Nov 2026 19.45 WITA: permintaan dari console.cloud.google.com ditolak (403 "referer blocked"); dari osc-crew.com diterima (200); login admin Google di portal berhasil |
 
 ## Dikembangkan (branch `claude/technical-development`, belum di produksi)
 
