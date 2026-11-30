@@ -122,7 +122,8 @@ footer{padding:24px max(5vw,16px);font-size:14px;color:var(--mute);border-top:1p
 .lang button{min-width:48px;min-height:40px;border:0;background:#fff;color:var(--navy);font:700 14px Montserrat,sans-serif;cursor:pointer}
 .lang button[aria-pressed=true]{background:var(--navy);color:#fff}
 .lang button:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
-@media(max-width:900px){.lang{margin-left:auto}}
+@media(min-width:1201px){nav .wrap,nav ul{flex-wrap:nowrap}nav ul a{padding:9px 9px;font-size:14px;white-space:nowrap}}
+@media(max-width:1200px){.lang{order:2;margin-left:auto}nav ul{order:3;width:100%;margin:0}}
 .wa{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:20;display:flex;align-items:center;gap:10px;min-height:56px;padding:0 20px 0 16px;border-radius:999px;background:#1fa855;color:#fff;font:700 16px Montserrat,sans-serif;text-decoration:none;box-shadow:0 10px 28px rgba(5,40,20,.35)}
 .wa svg{width:26px;height:26px;flex:none}
 .wa:hover{background:#178c46}.wa:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
