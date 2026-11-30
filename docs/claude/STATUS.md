@@ -1,6 +1,6 @@
 # Status pekerjaan teknis Claude — osc-crew.com
 
-Diperbarui: 30 November 2026, 19.50 WITA. Kategori: **Berhasil** (ada bukti uji), **Dikembangkan**, **Belum diuji**, **Kendala**.
+Diperbarui: 1 Desember 2026, 07.00 WITA. Kategori: **Berhasil** (ada bukti uji), **Dikembangkan**, **Belum diuji**, **Kendala**.
 
 ## Berhasil (berjalan di produksi, diuji di browser)
 
@@ -21,6 +21,7 @@ Diperbarui: 30 November 2026, 19.50 WITA. Kategori: **Berhasil** (ada bukti uji)
 | Unggah dokumen: foto otomatis JPEG & diperkecil | Uji UI: PNG 2400×1800 sintetis → JPG 374 KB tersimpan |
 | Tombol "Hapus akun saya" crew & principal (PR #9, issue #3) | Uji UI dengan akun crew sintetis: dokumen, profil, dan akun login terhapus (dicek di Firestore & Authentication) |
 | API key Firebase dibatasi ke osc-crew.com, www, firebaseapp.com, web.app (issue #4) | Uji 30 Nov 2026 19.45 WITA: permintaan dari console.cloud.google.com ditolak (403 "referer blocked"); dari osc-crew.com diterima (200); login admin Google di portal berhasil |
+| CSP dasar portal tahap 1 (PR #13, issue #5): `object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests` | Uji Playwright 1 Des 2026: tampilan portal sama dengan versi sebelumnya, 0 pelanggaran CSP, 0 error JS; `<base>` dan `<object>` dari domain luar terblokir. Deployment GitHub Pages commit 1240ce0 sukses (22:45 UTC). Pemeriksaan langsung osc-crew.com dari lingkungan terjadwal tidak bisa (domain diblokir proxy sandbox) — perlu dicek di sesi interaktif |
 
 ## Dikembangkan (branch `claude/technical-development`, belum di produksi)
 
@@ -29,6 +30,8 @@ Diperbarui: 30 November 2026, 19.50 WITA. Kategori: **Berhasil** (ada bukti uji)
 
 - Alur penuh calon crew dan principal dengan akun terpisah (daftar → unggah dokumen → permintaan → interview → tagihan → bayar).
 - App Check (reCAPTCHA) untuk portal.
+- Login nyata (email/Google) setelah CSP tahap 1 — risiko rendah karena direktif tidak menyentuh script/connect/frame.
+- CSP tahap 2 (`script-src`/`connect-src`/`frame-src` dengan hash) — butuh uji login penuh di sesi interaktif dan selaras dengan Consent Mode (#6).
 - Pembayaran Midtrans produksi (akun masih ditinjau Midtrans sejak 30 Nov 2026).
 
 ## Kendala
@@ -36,6 +39,7 @@ Diperbarui: 30 November 2026, 19.50 WITA. Kategori: **Berhasil** (ada bukti uji)
 - Firebase Storage dan Cloud Functions butuh paket Blaze (kartu pembayaran); dokumen sementara disimpan di Firestore maks. 650 KB.
 - Webhook Midtrans otomatis butuh komponen server (Cloud Functions/Blaze atau Cloudflare Worker).
 - Lingkungan kerja Claude tidak bisa mengunduh emulator Firestore; uji aturan dijalankan di GitHub Actions.
+- Lingkungan tugas terjadwal tidak bisa membuka osc-crew.com, www.gstatic.com, dan googleapis (diblokir proxy); uji portal memakai SDK Firebase dari npm dan verifikasi produksi lewat status deployment GitHub Pages.
 
 ## Catatan proses
 
