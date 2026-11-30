@@ -26,6 +26,14 @@
 7. DNS, pembayaran, dan sistem produksi hanya diubah dengan validasi dan otorisasi Direktur.
 8. Prioritas: keamanan portal, perlindungan data (UU PDP), Shore-Based Manpower, SEO, Maritime Knowledge Center.
 
+## Otorisasi Direktur 1 Desember 2026 — cakupan "Konten + fitur"
+
+Direktur memberi otorisasi penuh kepada Claude untuk mengembangkan website dan portal bekerja sama dengan ChatGPT, dengan cakupan berikut (dipilih Direktur dalam sesi Claude, 1 Des 2026):
+
+- **Boleh tanpa persetujuan per item:** konten/halaman ChatGPT yang lolos review Claude (keamanan, identitas visual, ID/EN, kecocokan teknis, tanpa klaim izin/angka/klien baru yang belum terverifikasi) dan fitur website/portal. Claude mengintegrasikan lewat branch `claude/*`, menguji, lalu merge ke `gh-pages`. Pemasangan Consent Mode/banner di kode halaman sesuai spesifikasi #6 termasuk di sini.
+- **Tetap butuh persetujuan Direktur:** aturan Firestore/Firebase Console, Google Cloud, DNS/domain, pembayaran/Midtrans, penghapusan data, harga/tarif, klaim izin/lisensi/angka/klien baru, dan konfigurasi di dalam container GTM.
+- ChatGPT tetap bekerja di `osc-development`/`chatgpt/*` dan tidak merge ke `gh-pages`; PR ChatGPT cukup ditandai "Siap review Claude".
+
 ## Status dan laporan
 
 - Claude: `docs/claude/STATUS.md`, audit keamanan di `docs/claude/`.
