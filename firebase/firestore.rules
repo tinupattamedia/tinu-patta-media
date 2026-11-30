@@ -1,0 +1,74 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Helpers ----------
+    function signedIn() { return request.auth != null; }
+    function isAdmin() {
+      return signedIn()
+        && request.auth.token.email == 'tinupatta@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+    function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function isRole(r) { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && me().role == r; }
+    function unchanged(f) { return !request.resource.data.diff(resource.data).affectedKeys().hasAny(f); }
+
+    // ---------- Akun pengguna ----------
+    // role hanya boleh 'crew' atau 'principal' saat daftar; admin ditentukan lewat email di atas
+    match /users/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.role in ['crew', 'principal']
+        && request.resource.data.consent == true;
+      allow update: if isAdmin() || (signedIn() && request.auth.uid == uid && unchanged(['role', 'approved']));
+      allow delete: if isAdmin();
+    }
+
+    // ---------- Profil calon crew ----------
+    match /crews/{uid} {
+      allow read: if isAdmin()
+        || (signedIn() && request.auth.uid == uid)
+        || (isRole('principal') && request.auth.uid in resource.data.sharedWith);
+      allow create: if signedIn() && request.auth.uid == uid && isRole('crew')
+        && request.resource.data.status == 'baru'
+        && request.resource.data.sharedWith == [];
+      allow update: if isAdmin()
+        || (signedIn() && request.auth.uid == uid && unchanged(['status', 'sharedWith', 'adminNote']));
+      allow delete: if isAdmin();
+
+      // Dokumen crew (CV, sertifikat) disimpan sebagai file kecil di sub-koleksi
+      match /files/{fileId} {
+        allow read: if isAdmin()
+          || (signedIn() && request.auth.uid == uid)
+          || (isRole('principal') && request.auth.uid in get(/databases/$(database)/documents/crews/$(uid)).data.sharedWith);
+        allow create: if signedIn() && request.auth.uid == uid
+          && request.resource.data.data.size() < 900000;
+        allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid);
+        allow update: if false;
+      }
+    }
+
+    // ---------- Permintaan crew dari principal ----------
+    match /requests/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.principalUid == request.auth.uid);
+      allow create: if isRole('principal')
+        && request.resource.data.principalUid == request.auth.uid
+        && request.resource.data.status == 'baru';
+      allow update: if isAdmin();
+      allow delete: if isAdmin() || (signedIn() && resource.data.principalUid == request.auth.uid && resource.data.status == 'baru');
+    }
+
+    // ---------- Jadwal interview (Google Meet) ----------
+    match /interviews/{id} {
+      allow read: if isAdmin()
+        || (signedIn() && (resource.data.crewUid == request.auth.uid || resource.data.principalUid == request.auth.uid));
+      allow write: if isAdmin();
+    }
+
+    // ---------- Tagihan / virtual account ----------
+    match /invoices/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.principalUid == request.auth.uid);
+      allow write: if isAdmin();
+    }
+  }
+}
