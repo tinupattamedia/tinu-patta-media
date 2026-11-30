@@ -1,0 +1,40 @@
+# Status pekerjaan teknis Claude — osc-crew.com
+
+Diperbarui: 30 November 2026, 19.30 WITA. Kategori: **Berhasil** (ada bukti uji), **Dikembangkan**, **Belum diuji**, **Kendala**.
+
+## Berhasil (berjalan di produksi, diuji di browser)
+
+| Fitur | Bukti uji |
+|---|---|
+| Website statis di GitHub Pages, domain osc-crew.com + HTTPS | Halaman terbuka via HTTPS, sertifikat aktif |
+| Dua bahasa ID/EN | Tombol ID/EN mengganti teks seluruh halaman |
+| Integrasi media (YouTube, Instagram, Facebook, TikTok) | Kartu media tampil di produksi |
+| Tombol WhatsApp, tombol pasang aplikasi (PWA) | Diuji klik di Chrome |
+| Google Analytics 4 (tag GTM-T5CCMBXD) | Hit tercatat di laporan GA4 |
+| Favicon, data terstruktur Organization (areaServed: Worldwide), sitemap, robots | File dapat diakses; Search Console terverifikasi |
+| Bagian Tarif layanan (IDR) | Tampil di osc-crew.com/#tarif |
+| Portal OSC: login email/Google, peran crew & principal, admin | Admin login dan semua tab terbuka |
+| Tagihan + link pembayaran Midtrans + keterangan lunas + batalkan lunas | Tagihan uji dibuat, ditandai lunas, dibatalkan |
+| Pratinjau admin tampilan principal (`?viewAs=`) | Diuji dengan akun uji Midtrans |
+| Google Business Profile "PT Osher Samudra Crewing" | Terverifikasi, nama baru disetujui Google |
+
+## Dikembangkan (branch `claude/technical-development`, belum di produksi)
+
+- Aturan Firestore yang diperketat — lihat `SECURITY-AUDIT-2026-11-30.md`.
+- Uji otomatis aturan Firestore (`firebase/test/rules.test.mjs`) + workflow GitHub Actions — **11/11 lulus** di emulator (Actions run 46407620711). Aturan belum dipublikasikan ke Firebase produksi; menunggu persetujuan Direktur di PR #1.
+
+## Belum diuji
+
+- Alur penuh calon crew dan principal dengan akun terpisah (daftar → unggah dokumen → permintaan → interview → tagihan → bayar).
+- Pembatasan API key Firebase dan App Check.
+- Pembayaran Midtrans produksi (akun masih ditinjau Midtrans sejak 30 Nov 2026).
+
+## Kendala
+
+- Firebase Storage dan Cloud Functions butuh paket Blaze (kartu pembayaran); dokumen sementara disimpan di Firestore maks. 650 KB.
+- Webhook Midtrans otomatis butuh komponen server (Cloud Functions/Blaze atau Cloudflare Worker).
+- Lingkungan kerja Claude tidak bisa mengunduh emulator Firestore; uji aturan dijalankan di GitHub Actions.
+
+## Catatan proses
+
+Sebelum protokol kolaborasi ini, perubahan Claude dikirim langsung ke `gh-pages` (produksi). Mulai 30 Nov 2026, pekerjaan Claude dikerjakan di branch `claude/*` dan masuk ke `gh-pages` lewat pull request.

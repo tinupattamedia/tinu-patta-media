@@ -1,0 +1,121 @@
+rules_version = '2';
+// Aturan keamanan Firestore — Portal OSC (proyek osc-portal-d2f7b)
+// Versi usulan Claude (branch claude/technical-development). BELUM dipublikasikan ke produksi.
+// Perubahan dibanding baseline dijelaskan di docs/claude/SECURITY-AUDIT-2026-11-30.md
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Helpers ----------
+    function signedIn() { return request.auth != null; }
+    function verified() {
+      return signedIn() && request.auth.token.email_verified == true;
+    }
+    function isAdmin() {
+      return verified() && request.auth.token.email == 'tinupatta@gmail.com';
+    }
+    function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function isRole(r) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && me().role == r;
+    }
+    function unchanged(f) { return !request.resource.data.diff(resource.data).affectedKeys().hasAny(f); }
+    function onlyKeys(k) { return request.resource.data.keys().hasOnly(k); }
+    function str(f, max) {
+      return !(f in request.resource.data)
+        || (request.resource.data[f] is string && request.resource.data[f].size() <= max);
+    }
+
+    // ---------- Akun pengguna ----------
+    match /users/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow create: if signedIn() && request.auth.uid == uid
+        && onlyKeys(['role','name','email','phone','company','country','consent','consentAt','createdAt','lang'])
+        && request.resource.data.role in ['crew', 'principal']
+        && request.resource.data.consent == true
+        && request.resource.data.email == request.auth.token.email
+        && str('name', 120) && str('phone', 40) && str('company', 160) && str('country', 80) && str('lang', 5);
+      allow update: if isAdmin()
+        || (signedIn() && request.auth.uid == uid
+            && unchanged(['role', 'approved', 'email', 'consent', 'consentAt', 'createdAt'])
+            && onlyKeys(['role','name','email','phone','company','country','consent','consentAt','createdAt','lang','approved'])
+            && str('name', 120) && str('phone', 40) && str('company', 160) && str('country', 80));
+      // Hak penghapusan data (UU PDP No. 27/2022): pemilik akun boleh menghapus profilnya sendiri
+      allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid);
+    }
+
+    // ---------- Profil calon crew ----------
+    match /crews/{uid} {
+      function crewKeys() {
+        return onlyKeys(['name','email','phone','status','sharedWith','createdAt','updatedAt','adminNote',
+                         'position','dept','expYears','lastVessel','availableFrom','certs','notes']);
+      }
+      allow read: if isAdmin()
+        || (signedIn() && request.auth.uid == uid)
+        || (isRole('principal') && request.auth.uid in resource.data.sharedWith);
+      allow create: if signedIn() && request.auth.uid == uid && isRole('crew')
+        && crewKeys()
+        && request.resource.data.status == 'baru'
+        && request.resource.data.sharedWith == []
+        && !('adminNote' in request.resource.data);
+      allow update: if isAdmin()
+        || (signedIn() && request.auth.uid == uid
+            && unchanged(['status', 'sharedWith', 'adminNote'])
+            && crewKeys()
+            && str('notes', 2000) && str('position', 120) && str('lastVessel', 160) && str('phone', 40)
+            && (!('certs' in request.resource.data) || (request.resource.data.certs is list && request.resource.data.certs.size() <= 40)));
+      allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid);
+
+      // Dokumen crew (CV, sertifikat) — file kecil sebagai data URL
+      match /files/{fileId} {
+        allow read: if isAdmin()
+          || (signedIn() && request.auth.uid == uid)
+          || (isRole('principal') && request.auth.uid in get(/databases/$(database)/documents/crews/$(uid)).data.sharedWith);
+        allow create: if signedIn() && request.auth.uid == uid
+          && onlyKeys(['name','type','size','data','createdAt'])
+          && request.resource.data.type in ['application/pdf','image/jpeg','image/png','image/webp']
+          && request.resource.data.data is string
+          && request.resource.data.data.size() < 900000
+          && request.resource.data.data.matches('^data:(application/pdf|image/(jpeg|png|webp));base64,.*')
+          && str('name', 200);
+        allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid);
+        allow update: if false;
+      }
+    }
+
+    // ---------- Permintaan crew dari principal ----------
+    match /requests/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.principalUid == request.auth.uid);
+      // Principal wajib email terverifikasi untuk mencegah permintaan palsu/spam
+      allow create: if verified() && isRole('principal')
+        && onlyKeys(['principalUid','principalName','email','phone','vessel','rank','qty','joinDate','salary','notes','status','createdAt'])
+        && request.resource.data.principalUid == request.auth.uid
+        && request.resource.data.status == 'baru'
+        && request.resource.data.qty is int && request.resource.data.qty >= 1 && request.resource.data.qty <= 500
+        && str('vessel', 160) && str('rank', 120) && str('salary', 80) && str('notes', 2000);
+      allow update: if isAdmin();
+      allow delete: if isAdmin() || (signedIn() && resource.data.principalUid == request.auth.uid && resource.data.status == 'baru');
+    }
+
+    // ---------- Jadwal interview (Google Meet) ----------
+    match /interviews/{id} {
+      allow read: if isAdmin()
+        || (signedIn() && (resource.data.crewUid == request.auth.uid || resource.data.principalUid == request.auth.uid));
+      allow write: if isAdmin();
+    }
+
+    // ---------- Tagihan ----------
+    match /invoices/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.principalUid == request.auth.uid);
+      allow write: if isAdmin()
+        && (!('payLink' in request.resource.data) || request.resource.data.payLink == ''
+            || request.resource.data.payLink.matches('^https://(app|app\\.sandbox)\\.midtrans\\.com/.*'));
+      allow delete: if isAdmin();
+    }
+
+    // Semua koleksi lain tertutup
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
