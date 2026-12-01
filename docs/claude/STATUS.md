@@ -1,6 +1,6 @@
 # Status pekerjaan teknis Claude — osc-crew.com
 
-Diperbarui: 1 Desember 2026, 07.00 WITA. Kategori: **Berhasil** (ada bukti uji), **Dikembangkan**, **Belum diuji**, **Kendala**.
+Diperbarui: 2 Desember 2026, 07.00 WITA. Kategori: **Berhasil** (ada bukti uji), **Dikembangkan**, **Belum diuji**, **Kendala**.
 
 ## Berhasil (berjalan di produksi, diuji di browser)
 
@@ -23,6 +23,7 @@ Diperbarui: 1 Desember 2026, 07.00 WITA. Kategori: **Berhasil** (ada bukti uji),
 | API key Firebase dibatasi ke osc-crew.com, www, firebaseapp.com, web.app (issue #4) | Uji 30 Nov 2026 19.45 WITA: permintaan dari console.cloud.google.com ditolak (403 "referer blocked"); dari osc-crew.com diterima (200); login admin Google di portal berhasil |
 | CSP dasar portal tahap 1 (PR #13, issue #5): `object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests` | Uji Playwright 1 Des 2026: tampilan portal sama dengan versi sebelumnya, 0 pelanggaran CSP, 0 error JS; `<base>` dan `<object>` dari domain luar terblokir. Deployment GitHub Pages commit 1240ce0 sukses (22:45 UTC). Pemeriksaan langsung osc-crew.com dari lingkungan terjadwal tidak bisa (domain diblokir proxy sandbox) — perlu dicek di sesi interaktif |
 | Halaman Shore-Based Manpower `/shore-based/` (PR #16, issue #8, disetujui Direktur 1 Des 2026) | Playwright desktop 1280 & ponsel 390: tanpa error JS, tanpa scroll horizontal, ID/EN berfungsi; `node --check` skrip; sitemap valid; deployment GitHub Pages 63c8480 sukses |
+| Consent Mode v2 Basic (PR #20, issue #6): GTM/GA4 hanya dimuat setelah "Terima analitik"; banner ID/EN + "Pengaturan privasi" di footer; portal tanpa analitik | Playwright 2 Des 2026, desktop 1280 & ponsel 390: 72/72 uji lulus (0 permintaan GTM/GA sebelum pilihan & setelah tolak; tepat 1 GTM setelah terima dengan 4 flag default denied → analytics granted; tanpa replay event; tarik persetujuan menghapus cookie _ga dan tab lain ikut; portal 0 GTM; storage diblokir → tanpa analitik; tanpa error JS/scroll horizontal). Deployment GitHub Pages 92a9877 sukses (22:45 UTC). Cek langsung osc-crew.com + Tag Assistant menunggu sesi interaktif |
 
 ## Dikembangkan (branch `claude/technical-development`, belum di produksi)
 
@@ -32,6 +33,8 @@ Diperbarui: 1 Desember 2026, 07.00 WITA. Kategori: **Berhasil** (ada bukti uji),
 - Alur penuh calon crew dan principal dengan akun terpisah (daftar → unggah dokumen → permintaan → interview → tagihan → bayar).
 - App Check (reCAPTCHA) untuk portal.
 - Login nyata (email/Google) setelah CSP tahap 1 — risiko rendah karena direktif tidak menyentuh script/connect/frame.
+- Pengiriman GA4 nyata setelah "Terima analitik" (Tag Assistant) dan inventaris container GTM (tag Custom HTML/iklan?) — menunggu sesi interaktif dengan akses admin GTM.
+- Halaman kebijakan privasi `/privasi/` — draf ChatGPT ada, belum boleh tayang sebelum Direktur mengesahkan pengendali/kontak, retensi, dasar hukum, transfer, dan #7.
 - CSP tahap 2 (`script-src`/`connect-src`/`frame-src` dengan hash) — butuh uji login penuh di sesi interaktif dan selaras dengan Consent Mode (#6).
 - Pembayaran Midtrans produksi (akun masih ditinjau Midtrans sejak 30 Nov 2026).
 
