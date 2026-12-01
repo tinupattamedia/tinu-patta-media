@@ -153,6 +153,11 @@ const CERTS = ['BST','SAT / SDSD','Buku Pelaut / Seaman Book','Paspor / Passport
 const fmtDate = v => { if (!v) return '-'; const d = v.toDate ? v.toDate() : new Date(v); return isNaN(d) ? esc(v) : d.toLocaleString(LANG==='id'?'id-ID':'en-GB',{dateStyle:'medium',timeStyle: v.toDate ? undefined : 'short', timeZone:'Asia/Makassar'}); };
 const fmtMoney = n => 'Rp ' + Number(n||0).toLocaleString('id-ID');
 const track = (e,p) => { try { gtag('event', e, p||{}); } catch (x) {} };
+// Notifikasi email ke recruitment@osc-crew.com lewat Zapier (hanya ringkasan; dokumen tetap di portal)
+const NOTIFY_URL = 'https://hooks.zapier.com/hooks/catch/29510963/Tc9PAtQ0sWKNMaUM/';
+const notify = (event, f) => { try { const b = new URLSearchParams({ source: 'osc-portal', event, at: new Date().toISOString(), lang: LANG });
+  Object.entries(f||{}).forEach(([k,v]) => { if (v !== undefined && v !== null && v !== '') b.append(k, String(v).slice(0,300)); });
+  fetch(NOTIFY_URL, { method: 'POST', mode: 'no-cors', body: b, keepalive: true }).catch(()=>{}); } catch (x) {} };
 
 function applyStatic() {
   document.documentElement.lang = LANG;
@@ -219,6 +224,7 @@ async function createProfile(u, d) {
   await setDoc(doc(db,'users',u.uid), { role: d.role, name: d.name || u.displayName || '', email: u.email, phone: d.phone, company: d.company, country: d.country, consent: true, consentAt: serverTimestamp(), createdAt: serverTimestamp(), lang: LANG });
   if (d.role === 'crew') await setDoc(doc(db,'crews',u.uid), { name: d.name || u.displayName || '', email: u.email, phone: d.phone, status: 'baru', sharedWith: [], createdAt: serverTimestamp() });
   track('portal_register', {role: d.role});
+  notify(d.role === 'crew' ? 'crew_register' : 'principal_register', { role: d.role, name: d.name || u.displayName || '', email: u.email, phone: d.phone, company: d.company, country: d.country });
 }
 
 function renderAuth(mode='login') {
@@ -329,7 +335,9 @@ async function renderCrew() {
   $('#pf').addEventListener('submit', async e => { e.preventDefault();
     const data = { position: $('#p_pos').value.trim(), dept: $('#p_dept').value, expYears: $('#p_exp').value, lastVessel: $('#p_vsl').value.trim(), availableFrom: $('#p_av').value, phone: $('#p_ph').value.trim(),
       certs: [...document.querySelectorAll('input[name=cert]:checked')].map(x=>x.value), notes: $('#p_nt').value.trim(), name: PROFILE.name, email: USER.email, updatedAt: serverTimestamp() };
-    try { await updateDoc(doc(db,'crews',uid), data); note($('#pm'),'ok',t('saved')); track('crew_profile_save'); } catch (x) { note($('#pm'),'err',errText(x)); } });
+    try { await updateDoc(doc(db,'crews',uid), data); note($('#pm'),'ok',t('saved')); track('crew_profile_save');
+      const nk = 'osc_notified_profile_' + uid; let first = true; try { first = !sessionStorage.getItem(nk); sessionStorage.setItem(nk, '1'); } catch (x) {}
+      if (first) notify('crew_profile', { name: PROFILE.name, email: USER.email, phone: data.phone, position: data.position, dept: data.dept }); } catch (x) { note($('#pm'),'err',errText(x)); } });
   const loadFiles = async () => { const f = await listFiles(uid); $('#fl').innerHTML = filesHtml(f, true);
     $('#fl').querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', async () => { await deleteDoc(doc(db,'crews',uid,'files',b.dataset.del)); loadFiles(); })); };
   loadFiles();
@@ -369,6 +377,7 @@ async function renderPrincipal(VIEW) {
   if (!VIEW) wireAccountDelete('principal');
   $('#rf').addEventListener('submit', async e => { e.preventDefault(); const v = $('#r_v').value.trim(), r = $('#r_r').value.trim(); if (!v || !r) return;
     try { await addDoc(collection(db,'requests'), { principalUid: uid, principalName: PROFILE_.company || PROFILE_.name, email: (VIEW ? VIEW.p.email : USER.email), phone: PROFILE_.phone||'', vessel: v, rank: r, qty: Number($('#r_q').value||1), joinDate: $('#r_d').value, salary: $('#r_s').value.trim(), notes: $('#r_n').value.trim(), status: 'baru', createdAt: serverTimestamp() });
+      notify('principal_request', { name: PROFILE_.name, company: PROFILE_.company, email: (VIEW ? VIEW.p.email : USER.email), phone: PROFILE_.phone||'', vessel: v, rank: r, qty: $('#r_q').value||1, joinDate: $('#r_d').value });
       e.target.reset(); note($('#rm'),'ok',t('reqSent')); track('principal_request'); loadReqs(); } catch (x) { note($('#rm'),'err',errText(x)); } });
   const loadReqs = async () => { const s = await getDocs(query(collection(db,'requests'), where('principalUid','==',uid))); const l = s.docs.map(d=>d.data());
     $('#reqs').innerHTML = l.length ? `<div class="scroll"><table><thead><tr><th>${t('vessel')}</th><th>${t('rank')}</th><th>${t('qty')}</th><th>${t('joinDate')}</th><th>${t('status')}</th></tr></thead><tbody>${l.map(r=>`<tr><td>${esc(r.vessel)}</td><td>${esc(r.rank)}</td><td>${esc(r.qty)}</td><td>${esc(r.joinDate||'-')}</td><td>${stBadge(r.status)}</td></tr>`).join('')}</tbody></table></div>` : `<p class="muted">${t('noReqs')}</p>`; };
