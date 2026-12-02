@@ -3,12 +3,20 @@
  * - Terima: consent default (semua ditolak) → update analytics_storage granted (iklan tetap denied) → muat GTM sekali.
  * - Tolak / tarik persetujuan: simpan "denied", hapus cookie analitik (_ga, _gid, _gat*), muat ulang halaman tanpa GTM.
  * - Halaman dengan <script src="/consent.js" data-analytics="off"> (portal) tidak pernah memuat analitik.
- * Tidak menyimpan pengenal apa pun di catatan persetujuan. */
+ * Tidak menyimpan pengenal apa pun di catatan persetujuan.
+ *
+ * TEMPORARY FULL GTM BLOCK (keputusan Direktur 2 Des 2026, issue #6):
+ * Selama ANALYTICS_SUSPENDED = true, GTM/GA4 TIDAK PERNAH dimuat — termasuk bila tersimpan "granted".
+ * Banner tidak tampil otomatis; "Pengaturan privasi" hanya menampilkan informasi bahwa analitik nonaktif.
+ * Cookie analitik sisa (_ga dll.) dibersihkan saat halaman dimuat. Tidak ada override lewat URL/console.
+ * Reaktivasi (butuh persetujuan setelah inventaris GTM terverifikasi): set false DAN naikkan NOTICE_VERSION
+ * agar semua pengunjung diminta persetujuan ulang. */
 (function () {
   'use strict';
   var GTM_ID = 'GTM-T5CCMBXD';
   var KEY = 'osc-consent';
   var NOTICE_VERSION = '2026-12-01';
+  var ANALYTICS_SUSPENDED = true;
   var MAX_AGE_MS = 180 * 24 * 60 * 60 * 1000;
   var me = document.currentScript;
   var analyticsAllowedHere = !(me && me.getAttribute('data-analytics') === 'off');
@@ -18,13 +26,19 @@
       title: 'Privasi Anda',
       body: 'Kami menggunakan penyimpanan yang diperlukan untuk fungsi situs dan keamanan akun. Dengan izin Anda, kami menggunakan Google Analytics untuk memahami penggunaan situs dan memperbaiki layanan. Analitik bersifat opsional. Menolak tidak menghalangi layanan atau portal. Anda dapat mengubah pilihan kapan saja melalui Pengaturan privasi.',
       accept: 'Terima analitik', reject: 'Tolak analitik', settings: 'Pengaturan privasi',
-      on: 'Analitik diizinkan', off: 'Analitik nonaktif', label: 'Pilihan privasi'
+      on: 'Analitik diizinkan', off: 'Analitik nonaktif', label: 'Pilihan privasi',
+      pTitle: 'Analitik dinonaktifkan sementara',
+      pBody: 'Saat ini situs ini tidak memuat Google Analytics maupun Google Tag Manager dan tidak mengirim data penggunaan ke layanan analitik. Kami hanya menggunakan penyimpanan yang diperlukan untuk fungsi situs dan keamanan akun. Jika analitik diaktifkan kembali, kami akan meminta persetujuan Anda terlebih dahulu.',
+      close: 'Tutup', pStatus: 'Status: analitik nonaktif untuk semua pengunjung'
     },
     en: {
       title: 'Your privacy',
       body: 'We use essential storage for website functionality and account security. With your permission, we use Google Analytics to understand website usage and improve our services. Analytics is optional. Declining does not prevent access to our services or portal. Change your choice at any time in Privacy settings.',
       accept: 'Accept analytics', reject: 'Reject analytics', settings: 'Privacy settings',
-      on: 'Analytics allowed', off: 'Analytics off', label: 'Privacy choices'
+      on: 'Analytics allowed', off: 'Analytics off', label: 'Privacy choices',
+      pTitle: 'Analytics temporarily disabled',
+      pBody: 'This website currently does not load Google Analytics or Google Tag Manager and sends no usage data to analytics services. We only use storage needed for website functionality and account security. If analytics is re-enabled, we will ask for your consent first.',
+      close: 'Close', pStatus: 'Status: analytics off for all visitors'
     }
   };
 
@@ -60,7 +74,7 @@
   };
 
   function loadAnalytics() {
-    if (loaded || !analyticsAllowedHere) return;
+    if (loaded || !analyticsAllowedHere || ANALYTICS_SUSPENDED) return;
     loaded = true;
     realGtag('consent', 'default', {
       analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied',
@@ -113,6 +127,14 @@
     if (footLink) { footLink.textContent = t.settings; }
     if (!banner) return;
     banner.setAttribute('aria-label', t.label);
+    if (ANALYTICS_SUSPENDED) {
+      banner.querySelector('h2').textContent = t.pTitle;
+      banner.querySelector('p').textContent = t.pBody;
+      banner.querySelector('[data-c=close]').textContent = t.close;
+      var ps = banner.querySelector('.osc-cc-st');
+      ps.textContent = t.pStatus; ps.hidden = false;
+      return;
+    }
     banner.querySelector('h2').textContent = t.title;
     banner.querySelector('p').textContent = t.body;
     banner.querySelector('[data-c=granted]').textContent = t.accept;
@@ -134,13 +156,20 @@
     banner.className = 'osc-cc';
     banner.setAttribute('role', 'region');
     banner.setAttribute('lang', lang());
-    banner.innerHTML = '<h2></h2><p></p><div class="osc-cc-b"><button type="button" data-c="granted"></button><button type="button" data-c="denied"></button></div><p class="osc-cc-st" aria-live="polite" hidden></p>';
+    var btns = ANALYTICS_SUSPENDED
+      ? '<button type="button" data-c="close"></button>'
+      : '<button type="button" data-c="granted"></button><button type="button" data-c="denied"></button>';
+    banner.innerHTML = '<h2></h2><p></p><div class="osc-cc-b">' + btns + '</div><p class="osc-cc-st" aria-live="polite" hidden></p>';
     banner.querySelectorAll('button').forEach(function (b) {
-      b.addEventListener('click', function () { choose(b.getAttribute('data-c')); });
+      b.addEventListener('click', function () {
+        var c = b.getAttribute('data-c');
+        if (c === 'close') closeBanner(); else choose(c);
+      });
     });
-    banner.addEventListener('keydown', function (e) { if (e.key === 'Escape' && readChoice()) closeBanner(); });
+    banner.addEventListener('keydown', function (e) { if (e.key === 'Escape' && (ANALYTICS_SUSPENDED || readChoice())) closeBanner(); });
     document.body.appendChild(banner);
     render();
+    if (ANALYTICS_SUSPENDED) banner.querySelector('button').focus();
   }
 
   function choose(decision) {
@@ -164,24 +193,25 @@
     if (footer) { footer.appendChild(document.createTextNode(' · ')); footer.appendChild(footLink); }
     else { footLink.className += ' osc-cc-float'; document.body.appendChild(footLink); }
     render();
-    if (!readChoice()) openBanner();
+    if (!ANALYTICS_SUSPENDED && !readChoice()) openBanner();
     new MutationObserver(function () { if (banner) banner.setAttribute('lang', lang()); render(); })
       .observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   }
 
   // Sinkron antar-tab
   window.addEventListener('storage', function (e) {
-    if (e.key !== KEY) return;
+    if (e.key !== KEY || ANALYTICS_SUSPENDED) return;
     var c = readChoice();
     if (c === 'granted') { closeBanner(); loadAnalytics(); }
     else if (loaded) { clearAnalyticsCookies(); location.reload(); }
     else { render(); }
   });
 
-  window.OSCConsent = { open: function () { if (document.body) openBanner(); }, state: readChoice, version: NOTICE_VERSION };
+  window.OSCConsent = { open: function () { if (document.body) openBanner(); }, state: readChoice, version: NOTICE_VERSION, suspended: ANALYTICS_SUSPENDED };
 
   if (!analyticsAllowedHere) return; // portal: analitik mati, tidak perlu banner
-  if (readChoice() === 'granted') loadAnalytics();
+  if (ANALYTICS_SUSPENDED) clearAnalyticsCookies();
+  else if (readChoice() === 'granted') loadAnalytics();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountUi);
   else mountUi();
 })();
