@@ -7,7 +7,7 @@
  *
  * TEMPORARY FULL GTM BLOCK (keputusan Direktur 2 Des 2026, issue #6):
  * Selama ANALYTICS_SUSPENDED = true, GTM/GA4 TIDAK PERNAH dimuat — termasuk bila tersimpan "granted".
- * Banner tidak tampil otomatis; "Pengaturan privasi" hanya menampilkan informasi bahwa analitik nonaktif.
+ * Banner tidak tampil otomatis; "Pengaturan privasi" hanya menampilkan teks yang disetujui Direktur (#6).
  * Cookie analitik sisa (_ga dll.) dibersihkan saat halaman dimuat. Tidak ada override lewat URL/console.
  * Reaktivasi (butuh persetujuan setelah inventaris GTM terverifikasi): set false DAN naikkan NOTICE_VERSION
  * agar semua pengunjung diminta persetujuan ulang. */
@@ -27,18 +27,17 @@
       body: 'Kami menggunakan penyimpanan yang diperlukan untuk fungsi situs dan keamanan akun. Dengan izin Anda, kami menggunakan Google Analytics untuk memahami penggunaan situs dan memperbaiki layanan. Analitik bersifat opsional. Menolak tidak menghalangi layanan atau portal. Anda dapat mengubah pilihan kapan saja melalui Pengaturan privasi.',
       accept: 'Terima analitik', reject: 'Tolak analitik', settings: 'Pengaturan privasi',
       on: 'Analitik diizinkan', off: 'Analitik nonaktif', label: 'Pilihan privasi',
-      pTitle: 'Analitik dinonaktifkan sementara',
-      pBody: 'Saat ini situs ini tidak memuat Google Analytics maupun Google Tag Manager dan tidak mengirim data penggunaan ke layanan analitik. Kami hanya menggunakan penyimpanan yang diperlukan untuk fungsi situs dan keamanan akun. Jika analitik diaktifkan kembali, kami akan meminta persetujuan Anda terlebih dahulu.',
-      close: 'Tutup', pStatus: 'Status: analitik nonaktif untuk semua pengunjung'
+      // Teks disetujui Direktur (issue #6, komentar 7364570408) — jangan diubah tanpa persetujuan baru.
+      pBody: 'Analitik dinonaktifkan sementara. Pilihan sebelumnya tidak mengaktifkan analitik. Penyimpanan yang diperlukan untuk fungsi situs dan keamanan akun tetap dapat digunakan.',
+      close: 'Tutup'
     },
     en: {
       title: 'Your privacy',
       body: 'We use essential storage for website functionality and account security. With your permission, we use Google Analytics to understand website usage and improve our services. Analytics is optional. Declining does not prevent access to our services or portal. Change your choice at any time in Privacy settings.',
       accept: 'Accept analytics', reject: 'Reject analytics', settings: 'Privacy settings',
       on: 'Analytics allowed', off: 'Analytics off', label: 'Privacy choices',
-      pTitle: 'Analytics temporarily disabled',
-      pBody: 'This website currently does not load Google Analytics or Google Tag Manager and sends no usage data to analytics services. We only use storage needed for website functionality and account security. If analytics is re-enabled, we will ask for your consent first.',
-      close: 'Close', pStatus: 'Status: analytics off for all visitors'
+      pBody: 'Analytics is temporarily disabled. Previous choices do not enable analytics. Storage necessary for website functionality and account security may still be used.',
+      close: 'Close'
     }
   };
 
@@ -128,11 +127,9 @@
     if (!banner) return;
     banner.setAttribute('aria-label', t.label);
     if (ANALYTICS_SUSPENDED) {
-      banner.querySelector('h2').textContent = t.pTitle;
+      banner.querySelector('h2').textContent = t.settings;
       banner.querySelector('p').textContent = t.pBody;
       banner.querySelector('[data-c=close]').textContent = t.close;
-      var ps = banner.querySelector('.osc-cc-st');
-      ps.textContent = t.pStatus; ps.hidden = false;
       return;
     }
     banner.querySelector('h2').textContent = t.title;
