@@ -1,0 +1,36 @@
+name: Consent / Full GTM Block tests
+# Uji regresi issue #6 / PR #22. Semua jaringan eksternal diblokir di dalam uji (data sintetis, tanpa GTM asli).
+on:
+  pull_request:
+    paths: ['consent.js', 'index.html', 'shore-based/**', 'portal/**', 'tests/consent/**', 'docs/claude/rollback/**', '.github/workflows/consent-block.yml']
+  push:
+    branches: ['claude/**']
+    paths: ['consent.js', 'index.html', 'shore-based/**', 'portal/**', 'tests/consent/**', 'docs/claude/rollback/**', '.github/workflows/consent-block.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  consent:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: mkdir -p "$RUNNER_TEMP/pw" && npm install --prefix "$RUNNER_TEMP/pw" --no-audit --no-fund playwright@1.63.0
+      - run: npx --prefix "$RUNNER_TEMP/pw" playwright install --with-deps chromium
+      - name: Suite utama (consent.js)
+        env: { NODE_PATH: '${{ runner.temp }}/pw/node_modules', INVENTORY_OUT: 'evidence/inventory.json' }
+        run: mkdir -p evidence && git rev-parse HEAD > evidence/HEAD.txt && node tests/consent/full-gtm-block.test.cjs 2>&1 | tee evidence/full-gtm-block.log; test ${PIPESTATUS[0]} -eq 0
+        shell: bash
+      - name: Stub rollback aman
+        env: { NODE_PATH: '${{ runner.temp }}/pw/node_modules', CONSENT_SRC: 'docs/claude/rollback/consent-safe-stub.js', STUB: '1' }
+        run: node tests/consent/full-gtm-block.test.cjs 2>&1 | tee evidence/stub.log; test ${PIPESTATUS[0]} -eq 0
+        shell: bash
+      - name: Upgrade & cache
+        env: { NODE_PATH: '${{ runner.temp }}/pw/node_modules', REPORT_OUT: 'evidence/upgrade-cache.json' }
+        run: node tests/consent/upgrade-cache.test.cjs 2>&1 | tee evidence/upgrade-cache.log; test ${PIPESTATUS[0]} -eq 0
+        shell: bash
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: consent-evidence, path: evidence/, retention-days: 30 }
