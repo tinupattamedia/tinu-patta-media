@@ -7,8 +7,15 @@ on:
     branches: ['claude/**']
     paths: ['consent.js', 'index.html', 'shore-based/**', 'portal/**', 'tests/consent/**', 'docs/claude/rollback/**', '.github/workflows/consent-block.yml']
   workflow_dispatch:
+    inputs:
+      expect_release:
+        description: 'Pemeriksaan produksi dengan asersi rilis (pemicu darurat) — isi versi ?v, mis. 20261203; kosong = laporan saja'
+        required: false
+        default: ''
 permissions:
   contents: read
+env:
+  PW_VERSION: '1.63.0'
 jobs:
   consent:
     runs-on: ubuntu-latest
@@ -17,7 +24,7 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
-      - run: mkdir -p "$RUNNER_TEMP/pw" && npm install --prefix "$RUNNER_TEMP/pw" --no-audit --no-fund playwright@1.63.0
+      - run: mkdir -p "$RUNNER_TEMP/pw" && npm install --prefix "$RUNNER_TEMP/pw" --no-audit --no-fund playwright@$PW_VERSION
       - run: npx --prefix "$RUNNER_TEMP/pw" playwright install --with-deps chromium
       - name: Suite utama (consent.js)
         env: { NODE_PATH: '${{ runner.temp }}/pw/node_modules', INVENTORY_OUT: 'evidence/inventory.json' }
@@ -27,10 +34,33 @@ jobs:
         env: { NODE_PATH: '${{ runner.temp }}/pw/node_modules', CONSENT_SRC: 'docs/claude/rollback/consent-safe-stub.js', STUB: '1' }
         run: node tests/consent/full-gtm-block.test.cjs 2>&1 | tee evidence/stub.log; test ${PIPESTATUS[0]} -eq 0
         shell: bash
-      - name: Upgrade & cache
+      - name: Upgrade, bfcache & rollback (3 halaman)
         env: { NODE_PATH: '${{ runner.temp }}/pw/node_modules', REPORT_OUT: 'evidence/upgrade-cache.json' }
         run: node tests/consent/upgrade-cache.test.cjs 2>&1 | tee evidence/upgrade-cache.log; test ${PIPESTATUS[0]} -eq 0
+        shell: bash
+      - name: Produksi read-only (laporan header & jaringan, GTM diblokir)
+        env: { NODE_PATH: '${{ runner.temp }}/pw/node_modules', PROD_OUT: 'evidence/prod-check.json', EXPECT: "${{ inputs.expect_release != '' && 'release' || '' }}", EXPECT_V: "${{ inputs.expect_release || '20261203' }}" }
+        run: node tests/consent/prod-check.cjs 2>&1 | tee evidence/prod-check.log; test ${PIPESTATUS[0]} -eq 0
         shell: bash
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: consent-evidence, path: evidence/, retention-days: 30 }
+  old-tab-longrun:
+    # F03: tab lama > 600 detik dengan GTM tiruan (± 12 menit)
+    if: github.event_name != 'workflow_dispatch' || inputs.expect_release == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: mkdir -p "$RUNNER_TEMP/pw" && npm install --prefix "$RUNNER_TEMP/pw" --no-audit --no-fund playwright@$PW_VERSION
+      - run: npx --prefix "$RUNNER_TEMP/pw" playwright install --with-deps chromium
+      - name: Tab lama > 600 detik
+        env: { NODE_PATH: '${{ runner.temp }}/pw/node_modules', REPORT_OUT: 'evidence/old-tab-longrun.json' }
+        run: mkdir -p evidence && git rev-parse HEAD > evidence/HEAD.txt && node tests/consent/old-tab-longrun.test.cjs 2>&1 | tee evidence/old-tab-longrun.log; test ${PIPESTATUS[0]} -eq 0
+        shell: bash
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: consent-evidence-longrun, path: evidence/, retention-days: 30 }

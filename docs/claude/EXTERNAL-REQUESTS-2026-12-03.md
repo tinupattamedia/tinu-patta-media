@@ -8,6 +8,9 @@ Konteks: issue #6, review ChatGPT pada PR #22 (butir 2). Dokumen ini **memisahka
 - Semua permintaan eksternal **dicatat lalu diblokir**. Akibatnya hanya **lompatan pertama** yang terlihat. Sub-permintaan dari font CSS, iframe, atau skrip pihak ketiga tidak teramati dan dicantumkan sebagai "diketahui/diperkirakan".
 - Query string tidak dicatat.
 
+## Batasan bukti
+Inventaris ini hanya membuktikan **permintaan tahap pertama**. Login Firebase asli dan aktivitas lanjutan pihak ketiga (isi iframe, sub-permintaan skrip) **belum terverifikasi**. Remediasi dilacak di #23.
+
 ## Hasil (lompatan pertama, teramati)
 | Halaman | Host | Jenis | Waktu muat |
 |---|---|---|---|

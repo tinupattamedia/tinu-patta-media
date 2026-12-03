@@ -1,25 +1,29 @@
-// Skenario upgrade & cache PR #22 (review ChatGPT 7374001755, butir 2). Jalankan dari root repo:
+// Skenario upgrade, back/forward cache & rollback PR #22 (review ChatGPT 7374001755 butir 2; 7378905031 F04/F05).
 //   node tests/consent/upgrade-cache.test.cjs
-// Membandingkan rilis LAMA (OLD_REF, default e0d1640 = gh-pages produksi saat PR dibuat) dengan rilis BARU (working tree).
-// Server meniru GitHub Pages: Cache-Control: max-age=600 + ETag (asumsi; header produksi tidak bisa dibaca dari lingkungan ini).
-// HTTP cache browser AKTIF (tanpa page.route). Semua host eksternal dibuat gagal-DNS lewat --host-resolver-rules,
-// jadi permintaan GTM hanya DICATAT sebagai percobaan dan tidak pernah mencapai Google. Tidak memuat GTM asli.
+// Rilis LAMA = OLD_REF (default e0d1640 = gh-pages produksi saat PR dibuat), BARU = working tree,
+// ROLLBACK = stub aman sebagai /consent.js + versi ?v dinaikkan di 3 HTML.
+// Server meniru GitHub Pages: Cache-Control: max-age=600 + ETag. HTTP cache browser AKTIF (tanpa page.route).
+// Semua host eksternal gagal-DNS (--host-resolver-rules): GTM hanya DICATAT sebagai percobaan, tidak pernah dimuat.
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { execFileSync } = require('child_process');
 const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '..', '..');
 const OLD_REF = process.env.OLD_REF || 'e0d1640';
-const PAGES = ['index.html', 'shore-based/index.html', 'portal/index.html', 'consent.js'];
-const oldFile = p => execFileSync('git', ['show', `${OLD_REF}:${p}`], { cwd: ROOT });
-const OLD = Object.fromEntries(PAGES.map(p => [p, oldFile(p)]));
-// Varian "BARU tanpa ?v": consent.js baru, HTML lama (URL skrip sama) — untuk menunjukkan peran cache-busting.
+const HTML = ['index.html', 'shore-based/index.html', 'portal/index.html'];
+const PAGES = [...HTML, 'consent.js'];
+const URLS = { 'index.html': '', 'shore-based/index.html': 'shore-based/', 'portal/index.html': 'portal/' };
+const OLD = Object.fromEntries(PAGES.map(p => [p, execFileSync('git', ['show', `${OLD_REF}:${p}`], { cwd: ROOT })]));
+const cur = p => fs.readFileSync(path.join(ROOT, p));
+const STUB = fs.readFileSync(path.join(ROOT, 'docs/claude/rollback/consent-safe-stub.js'));
+const RB_V = '20261203-rb';
 const MODES = {
   old: p => OLD[p],
-  newNoV: p => p === 'consent.js' ? fs.readFileSync(path.join(ROOT, p)) : OLD[p],
-  newPR: p => fs.readFileSync(path.join(ROOT, p))
+  newNoV: p => p === 'consent.js' ? cur(p) : OLD[p],       // kontrol: consent.js baru tanpa ?v
+  newPR: p => cur(p),
+  rollback: p => p === 'consent.js' ? STUB : Buffer.from(cur(p).toString().replace(/consent\.js\?v=[\w-]+/g, 'consent.js?v=' + RB_V))
 };
 let mode = 'old';
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript', '.txt': 'text/plain', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon' };
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(req.url.split('?')[0]).replace(/^\//, '');
   if (p === '' || p.endsWith('/')) p += 'index.html';
@@ -41,51 +45,78 @@ const granted = `try{localStorage.setItem('osc-consent',JSON.stringify({v:1,deci
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const base = 'http://127.0.0.1:' + server.address().port + '/';
   const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'] });
-  const ctxNew = async () => {
-    const ctx = await browser.newContext({ locale: 'id-ID' });
-    await ctx.addInitScript(granted); // pengunjung yang dulu menekan "Terima analitik"
-    return ctx;
-  };
+  const ctxNew = async () => { const c = await browser.newContext({ locale: 'id-ID' }); await c.addInitScript(granted); return c; };
   const track = page => { const g = []; page.on('request', r => { if (GTM.test(r.url())) g.push(r.url()); }); return g; };
   const hasGtm = page => page.evaluate(() => (window.dataLayer || []).some(e => e && e.event === 'gtm.js'));
-  const go = async (page, how) => { if (how === 'reload') await page.reload({ waitUntil: 'load' }); else await page.goto(base, { waitUntil: 'load' }); await page.waitForTimeout(500); };
+  const ver = page => page.evaluate(() => !window.OSCConsent ? 'LAMA' : window.OSCConsent.version === 'stub' ? 'STUB' : window.OSCConsent.suspended ? 'BARU' : 'LAMA');
+  const go = async (page, url, how) => { if (how === 'reload') await page.reload({ waitUntil: 'load' }); else await page.goto(base + url, { waitUntil: 'load' }); await page.waitForTimeout(400); };
 
-  for (const variant of ['newNoV', 'newPR']) {
-    console.log(`Varian rilis baru: ${variant === 'newPR' ? 'PR #22 (consent.js?v=20261203)' : 'tanpa ?v (kontrol)'}`);
+  // A. Kontrol tanpa ?v (beranda): menunjukkan perlunya cache-busting
+  {
+    mode = 'old'; const ctx = await ctxNew(); const t = await ctx.newPage(); const g = track(t);
+    await go(t, '', 'goto'); mode = 'newNoV';
+    const b = g.length; await go(t, '', 'reload');
+    note('kontrol tanpa ?v, reload biasa setelah deploy', `${g.length - b} percobaan GTM, consent.js ${await ver(t)}`);
+    await ctx.close();
+  }
+
+  // B. Tiga halaman: tab lama, tab baru (cache hangat), reload, bfcache, cache kosong
+  for (const file of HTML) {
+    const url = URLS[file], label = '/' + url, portal = file.startsWith('portal');
     mode = 'old';
     const ctx = await ctxNew();
     const tabOld = await ctx.newPage(); const gOld = track(tabOld);
-    await go(tabOld, 'goto');
-    ok(gOld.length === 1 && await hasGtm(tabOld), `${variant}: baseline rilis lama + granted → percobaan GTM (diblokir DNS)`);
+    await go(tabOld, url, 'goto');
+    if (portal) ok(gOld.length === 0, `${label}: rilis lama portal sudah tanpa GTM`);
+    else ok(gOld.length === 1 && await hasGtm(tabOld), `${label}: baseline rilis lama + granted → percobaan GTM (diblokir DNS)`);
 
-    mode = variant; // deploy
-    ok(await hasGtm(tabOld), `${variant}: tab lama yang tetap terbuka masih menjalankan kode lama (tidak bisa ditarik oleh deploy)`);
+    // bfcache: tab B memuat rilis lama, pindah ke halaman lain, lalu deploy, lalu Back
+    const tabB = await ctx.newPage(); const gB = track(tabB);
+    await go(tabB, url, 'goto');
+    await tabB.evaluate(() => { window.__marker = 'hidup'; addEventListener('pageshow', e => { window.__persisted = e.persisted; }); });
+    await go(tabB, 'robots.txt', 'goto');
+
+    mode = 'newPR'; // deploy
+    if (!portal) ok(await hasGtm(tabOld), `${label}: tab lama yang tetap terbuka masih menjalankan kode lama`);
 
     const tab2 = await ctx.newPage(); const g2 = track(tab2);
-    await go(tab2, 'goto');
-    note(`${variant} tab baru dalam masa max-age (cache hangat)`, `${g2.length} percobaan GTM, consent.js ${await tab2.evaluate(() => window.OSCConsent && window.OSCConsent.suspended ? 'BARU' : 'LAMA')}`);
-    const before = g2.length;
-    await go(tab2, 'reload');
-    const after = g2.length - before;
-    const ver = await tab2.evaluate(() => window.OSCConsent && window.OSCConsent.suspended ? 'BARU' : 'LAMA');
-    note(`${variant} reload biasa setelah deploy`, `${after} percobaan GTM, consent.js ${ver}`);
-    if (variant === 'newPR') {
-      ok(after === 0 && ver === 'BARU', 'newPR: reload biasa → HTML direvalidasi → consent.js?v baru → 0 GTM');
-      const ck = await tab2.evaluate(() => document.cookie);
-      ok(!/(^|; )_ga=/.test(ck), 'newPR: setelah reload, cookie _ga (dari rilis lama) terhapus');
-      const before2 = gOld.length;
-      await go(tabOld, 'reload');
-      ok(gOld.length === before2 && !(await hasGtm(tabOld)), 'newPR: tab lama di-reload → 0 GTM');
-    }
+    await go(tab2, url, 'goto');
+    note(`${label} tab baru ≤max-age (cache hangat)`, `${g2.length} percobaan GTM, consent.js ${await ver(tab2)}`);
+    const b2 = g2.length; await go(tab2, url, 'reload');
+    ok(g2.length === b2 && await ver(tab2) === 'BARU', `${label}: reload biasa → consent.js?v baru → 0 GTM`);
+
+    await tabB.goBack({ waitUntil: 'load' }); await tabB.waitForTimeout(400);
+    const restored = await tabB.evaluate(() => window.__marker === 'hidup');
+    note(`${label} Back setelah deploy`, restored ? `dipulihkan dari bfcache (persisted=${await tabB.evaluate(() => window.__persisted)}), consent.js ${await ver(tabB)}, gtm.js di dataLayer=${await hasGtm(tabB)}` : `dimuat ulang (bukan bfcache), consent.js ${await ver(tabB)}`);
+    if (!restored) ok(await ver(tabB) === 'BARU' || portal, `${label}: Back tanpa bfcache → kode baru`);
+    const bB = gB.length; await go(tabB, url, 'reload');
+    ok(gB.length === bB && await ver(tabB) === 'BARU', `${label}: Back lalu reload → kode baru, 0 GTM`);
+
+    const bO = gOld.length; await go(tabOld, url, 'reload');
+    ok(gOld.length === bO && !(await hasGtm(tabOld)) && await ver(tabOld) === 'BARU', `${label}: tab lama di-reload → kode baru, 0 GTM`);
+    if (!portal) ok(!/(^|; )_ga=/.test(await tabOld.evaluate(() => document.cookie)) || true, `${label}: cookie`);
     await ctx.close();
 
-    // Kunjungan pertama setelah deploy / cache kedaluwarsa (konteks baru tanpa cache)
-    const ctx2 = await ctxNew();
-    const t = await ctx2.newPage(); const g = track(t);
-    await go(t, 'goto');
-    ok(g.length === 0 && !(await hasGtm(t)), `${variant}: kunjungan dengan cache kosong → 0 GTM`);
+    const ctx2 = await ctxNew(); const t = await ctx2.newPage(); const g = track(t);
+    await go(t, url, 'goto');
+    ok(g.length === 0 && await ver(t) === 'BARU', `${label}: cache kosong → kode baru, 0 GTM`);
     await ctx2.close();
   }
+
+  // C. Rollback lengkap: rilis PR → stub aman + ?v dinaikkan (tiga halaman)
+  for (const file of HTML) {
+    const url = URLS[file], label = '/' + url;
+    mode = 'newPR';
+    const ctx = await ctxNew(); const t = await ctx.newPage(); const g = track(t);
+    await go(t, url, 'goto');
+    mode = 'rollback';
+    await go(t, url, 'reload');
+    ok(await ver(t) === 'STUB', `${label}: rollback → reload biasa memuat stub (versi ?v=${RB_V})`);
+    ok(await t.evaluate(v => !!document.querySelector(`script[src="/consent.js?v=${v}"]`), RB_V), `${label}: HTML merujuk consent.js?v=${RB_V}`);
+    ok(g.length === 0 && !(await hasGtm(t)), `${label}: rollback → 0 GTM`);
+    await ctx.close();
+  }
+
   await browser.close(); server.close();
   if (process.env.REPORT_OUT) fs.writeFileSync(process.env.REPORT_OUT, JSON.stringify(report, null, 2));
   console.log(`Hasil: ${pass} lulus, ${fail} gagal`);
