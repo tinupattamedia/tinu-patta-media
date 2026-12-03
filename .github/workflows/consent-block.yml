@@ -2,14 +2,14 @@ name: Consent / Full GTM Block tests
 # Uji regresi issue #6 / PR #22. Semua jaringan eksternal diblokir di dalam uji (data sintetis, tanpa GTM asli).
 on:
   pull_request:
-    paths: ['consent.js', 'index.html', 'shore-based/**', 'portal/**', 'tests/consent/**', 'docs/claude/rollback/**', '.github/workflows/consent-block.yml']
+    paths: ['consent.js', 'index.html', 'shore-based/**', 'portal/**', 'tests/consent/**', 'docs/claude/rollback/**', 'docs/claude/release/**', '.github/workflows/consent-block.yml']
   push:
     branches: ['claude/**']
-    paths: ['consent.js', 'index.html', 'shore-based/**', 'portal/**', 'tests/consent/**', 'docs/claude/rollback/**', '.github/workflows/consent-block.yml']
+    paths: ['consent.js', 'index.html', 'shore-based/**', 'portal/**', 'tests/consent/**', 'docs/claude/rollback/**', 'docs/claude/release/**', '.github/workflows/consent-block.yml']
   workflow_dispatch:
     inputs:
       expect_release:
-        description: 'Pemeriksaan produksi dengan asersi rilis (pemicu darurat) — isi versi ?v, mis. 20261203; kosong = laporan saja'
+        description: 'Pemicu darurat: versi ?v rilis yang diharapkan (mis. 20261203; butuh docs/claude/release/manifest-<versi>.json). Kosong = laporan saja. Kegagalan BUKAN izin otomatis deploy rollback.'
         required: false
         default: ''
 permissions:
@@ -24,21 +24,39 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
+      - name: Catat SHA checkout & relasi merge sintetis
+        run: |
+          mkdir -p evidence
+          { echo "event=${{ github.event_name }}"; echo "checkout=$(git rev-parse HEAD)"; echo "parents=$(git log -1 --format=%P)";
+            echo "pr_head=${{ github.event.pull_request.head.sha }}"; echo "pr_base=${{ github.event.pull_request.base.sha }}"; } | tee evidence/HEAD.txt
       - run: mkdir -p "$RUNNER_TEMP/pw" && npm install --prefix "$RUNNER_TEMP/pw" --no-audit --no-fund playwright@$PW_VERSION
       - run: npx --prefix "$RUNNER_TEMP/pw" playwright install --with-deps chromium
+      - name: Manifest rilis cocok dengan file yang diuji
+        if: inputs.expect_release == ''
+        run: |
+          node tests/consent/make-manifest.cjs 20261203 --out evidence/manifest-built.json >/dev/null
+          node -e "const a=require('./docs/claude/release/manifest-20261203.json').files,b=require('./evidence/manifest-built.json').files;if(JSON.stringify(a)!==JSON.stringify(b)){console.log('manifest TIDAK cocok',a,b);process.exit(1)}console.log('manifest cocok')"
       - name: Suite utama (consent.js)
+        if: inputs.expect_release == ''
         env: { NODE_PATH: '${{ runner.temp }}/pw/node_modules', INVENTORY_OUT: 'evidence/inventory.json' }
-        run: mkdir -p evidence && git rev-parse HEAD > evidence/HEAD.txt && node tests/consent/full-gtm-block.test.cjs 2>&1 | tee evidence/full-gtm-block.log; test ${PIPESTATUS[0]} -eq 0
+        run: node tests/consent/full-gtm-block.test.cjs 2>&1 | tee evidence/full-gtm-block.log; test ${PIPESTATUS[0]} -eq 0
         shell: bash
       - name: Stub rollback aman
+        if: inputs.expect_release == ''
         env: { NODE_PATH: '${{ runner.temp }}/pw/node_modules', CONSENT_SRC: 'docs/claude/rollback/consent-safe-stub.js', STUB: '1' }
         run: node tests/consent/full-gtm-block.test.cjs 2>&1 | tee evidence/stub.log; test ${PIPESTATUS[0]} -eq 0
         shell: bash
-      - name: Upgrade, bfcache & rollback (3 halaman)
+      - name: Upgrade, back/forward & rollback (3 halaman)
+        if: inputs.expect_release == ''
         env: { NODE_PATH: '${{ runner.temp }}/pw/node_modules', REPORT_OUT: 'evidence/upgrade-cache.json' }
         run: node tests/consent/upgrade-cache.test.cjs 2>&1 | tee evidence/upgrade-cache.log; test ${PIPESTATUS[0]} -eq 0
         shell: bash
-      - name: Produksi read-only (laporan header & jaringan, GTM diblokir)
+      - name: Kontrol negatif pemeriksa produksi (fail-closed)
+        if: inputs.expect_release == ''
+        env: { NODE_PATH: '${{ runner.temp }}/pw/node_modules', REPORT_OUT: 'evidence/prod-check-negative.json' }
+        run: node tests/consent/prod-check.negative.test.cjs 2>&1 | tee evidence/prod-check-negative.log; test ${PIPESTATUS[0]} -eq 0
+        shell: bash
+      - name: Produksi read-only (laporan, atau pemicu darurat bila expect_release diisi)
         env: { NODE_PATH: '${{ runner.temp }}/pw/node_modules', PROD_OUT: 'evidence/prod-check.json', EXPECT: "${{ inputs.expect_release != '' && 'release' || '' }}", EXPECT_V: "${{ inputs.expect_release || '20261203' }}" }
         run: node tests/consent/prod-check.cjs 2>&1 | tee evidence/prod-check.log; test ${PIPESTATUS[0]} -eq 0
         shell: bash
@@ -46,7 +64,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: consent-evidence, path: evidence/, retention-days: 30 }
   old-tab-longrun:
-    # F03: tab lama > 600 detik dengan GTM tiruan (± 12 menit)
+    # F03: tab lama > 600 detik dengan GTM tiruan (± 13 menit)
     if: github.event_name != 'workflow_dispatch' || inputs.expect_release == ''
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -64,3 +82,24 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: consent-evidence-longrun, path: evidence/, retention-days: 30 }
+  bfcache-probe:
+    # F13: probe bfcache lintas browser — hanya observasi, tidak pernah dianggap "lulus" tanpa persisted=true
+    if: github.event_name != 'workflow_dispatch' || inputs.expect_release == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: mkdir -p "$RUNNER_TEMP/pw" && npm install --prefix "$RUNNER_TEMP/pw" --no-audit --no-fund playwright@$PW_VERSION
+      - run: npx --prefix "$RUNNER_TEMP/pw" playwright install --with-deps chromium firefox webkit
+      - name: Headless (chromium, firefox, webkit)
+        env: { NODE_PATH: '${{ runner.temp }}/pw/node_modules', BROWSERS: 'chromium,firefox,webkit', REPORT_OUT: 'evidence/bfcache-headless.json' }
+        run: mkdir -p evidence && git rev-parse HEAD > evidence/HEAD.txt && node tests/consent/bfcache-probe.cjs 2>&1 | tee evidence/bfcache-headless.log
+      - name: Headed via Xvfb (chromium, firefox)
+        env: { NODE_PATH: '${{ runner.temp }}/pw/node_modules', BROWSERS: 'chromium,firefox', HEADED: '1', REPORT_OUT: 'evidence/bfcache-headed.json' }
+        run: xvfb-run -a node tests/consent/bfcache-probe.cjs 2>&1 | tee evidence/bfcache-headed.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: consent-evidence-bfcache, path: evidence/, retention-days: 30 }
