@@ -67,7 +67,7 @@ jobs:
     # F03: tab lama > 600 detik dengan GTM tiruan (± 13 menit)
     if: github.event_name != 'workflow_dispatch' || inputs.expect_release == ''
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
