@@ -111,7 +111,7 @@ footer{padding:24px max(5vw,16px);font-size:14px;color:var(--mute);border-top:1p
       <li data-i18n="c5">Persyaratan keselamatan dan ruang lingkup pekerjaan</li>
     </ul>
     <p data-i18n="cl_note" class="note">Gunakan daftar ini untuk menyusun email permintaan informasi, bukan untuk menyerahkan data pribadi kandidat. Halaman ini tidak memiliki formulir, penyimpanan, atau pengiriman otomatis.</p>
-    <p><a class="btn" id="mail" href="mailto:recruitment@osc-crew.com?subject=OSC%20Shore-Based%20Manpower%20Inquiry" data-i18n="cta">Hubungi OSC</a></p>
+    <p><a class="btn" id="mail" href="mailto:recruitment@osc-crew.com?subject=OSC%20Shore-Based%20Manpower%20Inquiry" data-cta-position="contact_section" data-inquiry-channel="email" data-i18n="cta">Hubungi OSC</a></p>
     <p data-i18n="cta_note" class="note">Tautan membuka aplikasi email Anda; tidak mengirim otomatis.</p>
   </div>
   <p data-i18n="terms" class="note">Penawaran dan pelaksanaan layanan bergantung pada pemeriksaan legalitas, kapasitas, dan kesepakatan tertulis.</p>
@@ -159,7 +159,17 @@ const setLang = l => {
   try { if (window.gtag) gtag('event', 'language_view', {language: l, page: 'shore_based'}); } catch (e) {}
 };
 document.querySelectorAll('.lang button').forEach(b => b.addEventListener('click', () => setLang(b.dataset.l)));
-document.getElementById('mail').addEventListener('click', () => { try { if (window.gtag) gtag('event', 'shore_based_inquiry_click'); } catch (e) {} });
+// shore_based_inquiry_click — spesifikasi final #15 (komentar 7339535909). Satu handler; nilai di luar daftar → 'unknown'.
+// CTA generik tanpa data-sector → sector 'unknown' (tidak disimpulkan dari scroll/kartu). Tanpa PII. Selama Full GTM Block
+// (#6) window.gtag dari consent.js tidak mengirim/mengantrekan apa pun. Kegagalan analitik tidak menghalangi mailto.
+const INQ = { sector: ['maritime_logistics', 'oil_gas_offshore', 'mining_energy', 'healthcare', 'banking_finance', 'industrial_services'], page_language: ['id', 'en'], cta_position: ['contact_section'], inquiry_channel: ['email'] };
+const inq = (k, v) => INQ[k].includes(String(v || '').toLowerCase()) ? String(v).toLowerCase() : 'unknown';
+document.getElementById('mail').addEventListener('click', e => {
+  try {
+    const d = e.currentTarget.dataset;
+    if (window.gtag) gtag('event', 'shore_based_inquiry_click', { sector: inq('sector', d.sector), page_language: inq('page_language', document.documentElement.lang), cta_position: inq('cta_position', d.ctaPosition), inquiry_channel: inq('inquiry_channel', d.inquiryChannel) });
+  } catch (err) {}
+});
 let L = 'id';
 try { L = localStorage.getItem('osc-lang') || ''; } catch (e) {}
 if (L !== 'id' && L !== 'en') L = /^id\b/i.test(navigator.language || '') ? 'id' : 'en';

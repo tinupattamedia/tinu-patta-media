@@ -12,10 +12,17 @@ on:
         description: 'Pemicu darurat: versi ?v rilis yang diharapkan (mis. 20261203; butuh docs/claude/release/manifest-<versi>.json). Kosong = laporan saja. Kegagalan BUKAN izin otomatis deploy rollback.'
         required: false
         default: ''
+      release_id:
+        description: 'Opsional: id manifest rilis bila HTML berubah tanpa consent.js (mis. 20261204-inq → manifest-20261204-inq.json). Kosong = sama dengan expect_release.'
+        required: false
+        default: ''
 permissions:
   contents: read
 env:
   PW_VERSION: '1.63.0'
+  # Manifest rilis yang dicocokkan dengan file di branch ini. PR #22 = 20261203; rilis lanjutan event #15 = 20261204-inq
+  # (HTML /shore-based/ berubah, consent.js tidak, sehingga ?v tetap 20261203).
+  RELEASE_MANIFEST: '20261204-inq'
 jobs:
   consent:
     runs-on: ubuntu-latest
@@ -34,8 +41,8 @@ jobs:
       - name: Manifest rilis cocok dengan file yang diuji
         if: inputs.expect_release == ''
         run: |
-          node tests/consent/make-manifest.cjs 20261203 --out evidence/manifest-built.json >/dev/null
-          node -e "const a=require('./docs/claude/release/manifest-20261203.json').files,b=require('./evidence/manifest-built.json').files;if(JSON.stringify(a)!==JSON.stringify(b)){console.log('manifest TIDAK cocok',a,b);process.exit(1)}console.log('manifest cocok')"
+          node tests/consent/make-manifest.cjs "$RELEASE_MANIFEST" --out evidence/manifest-built.json >/dev/null
+          node -e "const a=require('./docs/claude/release/manifest-'+process.env.RELEASE_MANIFEST+'.json').files,b=require('./evidence/manifest-built.json').files;if(JSON.stringify(a)!==JSON.stringify(b)){console.log('manifest TIDAK cocok',a,b);process.exit(1)}console.log('manifest cocok')"
       - name: Suite utama (consent.js)
         if: inputs.expect_release == ''
         env: { NODE_PATH: '${{ runner.temp }}/pw/node_modules', INVENTORY_OUT: 'evidence/inventory.json' }
@@ -51,13 +58,18 @@ jobs:
         env: { NODE_PATH: '${{ runner.temp }}/pw/node_modules', REPORT_OUT: 'evidence/upgrade-cache.json' }
         run: node tests/consent/upgrade-cache.test.cjs 2>&1 | tee evidence/upgrade-cache.log; test ${PIPESTATUS[0]} -eq 0
         shell: bash
+      - name: Event shore_based_inquiry_click (#15) — 0 event selama Full GTM Block + parameter dengan perekam lokal
+        if: inputs.expect_release == ''
+        env: { NODE_PATH: '${{ runner.temp }}/pw/node_modules' }
+        run: node tests/consent/inquiry-event.test.cjs 2>&1 | tee evidence/inquiry-event.log; test ${PIPESTATUS[0]} -eq 0
+        shell: bash
       - name: Kontrol negatif pemeriksa produksi (fail-closed)
         if: inputs.expect_release == ''
         env: { NODE_PATH: '${{ runner.temp }}/pw/node_modules', REPORT_OUT: 'evidence/prod-check-negative.json' }
         run: node tests/consent/prod-check.negative.test.cjs 2>&1 | tee evidence/prod-check-negative.log; test ${PIPESTATUS[0]} -eq 0
         shell: bash
       - name: Produksi read-only (laporan, atau pemicu darurat bila expect_release diisi)
-        env: { NODE_PATH: '${{ runner.temp }}/pw/node_modules', PROD_OUT: 'evidence/prod-check.json', EXPECT: "${{ inputs.expect_release != '' && 'release' || '' }}", EXPECT_V: "${{ inputs.expect_release || '20261203' }}" }
+        env: { NODE_PATH: '${{ runner.temp }}/pw/node_modules', PROD_OUT: 'evidence/prod-check.json', EXPECT: "${{ inputs.expect_release != '' && 'release' || '' }}", EXPECT_V: "${{ inputs.expect_release || '20261203' }}", RELEASE_ID: "${{ inputs.release_id }}" }
         run: node tests/consent/prod-check.cjs 2>&1 | tee evidence/prod-check.log; test ${PIPESTATUS[0]} -eq 0
         shell: bash
       - if: always()
