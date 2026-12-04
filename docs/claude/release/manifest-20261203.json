@@ -1,0 +1,10 @@
+{
+  "version": "20261203",
+  "generatedFrom": "tests/consent/make-manifest.cjs",
+  "files": {
+    "index.html": "3865f494f007e535c46978966e652faa578e440f3ef149baea1a0c0a5559f6e4",
+    "shore-based/index.html": "62da40fe46a1b0b2dec1780747702a1dbaa40ef68403e588bdfe131ab23df931",
+    "portal/index.html": "7ad97e79bf9297b63fd72146d9c93dfd0fb7e0eb49e7e5f0c8ce972e007b142b",
+    "consent.js": "df504885dccd83b4b2e23e091428cbda36d4ae6c7fdee3fbcd499dd23f184cbd"
+  }
+}
