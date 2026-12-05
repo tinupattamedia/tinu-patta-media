@@ -9,9 +9,12 @@ const { build } = require('./make-manifest.cjs');
 const ROOT = path.resolve(__dirname, '..', '..');
 const V = '20261203', RB = '20261203-rb';
 const OLD_REF = process.env.OLD_REF || 'e0d1640';
+// PR #24 (review ChatGPT 7433222074 butir 3): rilis lanjutan memakai RELEASE_ID ≠ ?v. BASE_REF = rilis PR #22 di gh-pages.
+const RID = '20261204-inq', BASE_REF = process.env.BASE_REF || 'ba398bc';
 const FILES = ['index.html', 'shore-based/index.html', 'portal/index.html', 'consent.js'];
 const cur = f => fs.readFileSync(path.join(ROOT, f));
 const OLD = Object.fromEntries(FILES.map(f => [f, execFileSync('git', ['show', `${OLD_REF}:${f}`], { cwd: ROOT })]));
+const BASE = Object.fromEntries(FILES.map(f => [f, execFileSync('git', ['show', `${BASE_REF}:${f}`], { cwd: ROOT })]));
 const STUB = fs.readFileSync(path.join(ROOT, 'docs/claude/rollback/consent-safe-stub.js'));
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'osc-prodcheck-'));
 const sub = (buf, a, b) => Buffer.from(buf.toString().split(a).join(b));
@@ -21,7 +24,8 @@ const REL = {
   pr: f => cur(f),
   old: f => OLD[f],
   stub: f => f === 'consent.js' ? STUB : sub(cur(f), `consent.js?v=${V}`, `consent.js?v=${RB}`),
-  oldjs: f => f === 'consent.js' ? OLD[f] : cur(f)
+  oldjs: f => f === 'consent.js' ? OLD[f] : cur(f),
+  base: f => BASE[f]
 };
 // Konten persis seperti yang disajikan server (rilis + injeksi), untuk manifest 'served'
 const served = (rel, j, f) => { let b = REL[rel](f); if (f === 'consent.js' && j.js) b = j.js(b); if (f.endsWith('.html') && j.html) b = j.html(b); return b; };
@@ -61,6 +65,15 @@ const S = [
   ['browser gagal diluncurkan', 'pr', V, 'pr', 'none', false, { PW_EXECUTABLE: '/tidak/ada/chromium' }],
   ['manifest tidak ada', 'pr', V, null, 'none', false],
   ['manifest versi lain', 'pr', V, 'pr', 'none', false, {}, 'wrongVersion'],
+  // RELEASE_ID (PR #24): ?v tetap V, manifest diidentifikasi RELEASE_ID
+  ['KONTROL POSITIF: RELEASE_ID + manifest repo (docs/claude/release/manifest-20261204-inq.json)', 'pr', V, null, 'none', true, { RELEASE_ID: RID }, 'repo'],
+  ['KONTROL POSITIF: RELEASE_ID + manifest sintetis versi sama', 'pr', V, 'pr', 'none', true, { RELEASE_ID: RID }, 'rid'],
+  ['RELEASE_ID salah (manifest repo tidak ada)', 'pr', V, null, 'none', false, { RELEASE_ID: '20261204-salah' }, 'repo', /manifest tidak terbaca/],
+  ['RELEASE_ID ≠ versi manifest', 'pr', V, 'pr', 'none', false, { RELEASE_ID: '20261204-salah' }, 'rid', /versi manifest/],
+  ['checksum tidak cocok: manifest RELEASE_ID dari rilis PR #22 (ba398bc), situs = PR #24', 'pr', V, 'base', 'none', false, { RELEASE_ID: RID }, 'rid', /shore-based.*SHA-256/],
+  ['checksum tidak cocok: manifest repo RELEASE_ID, situs masih rilis PR #22', 'base', V, null, 'none', false, { RELEASE_ID: RID }, 'repo', /shore-based.*SHA-256/],
+  ['EXPECT_V salah dengan RELEASE_ID benar', 'pr', '20261205', 'pr', 'none', false, { RELEASE_ID: RID }, 'rid', /consent\.js\?v=20261205|20261205/],
+  ['fail-closed: RELEASE_ID benar tetapi Playwright tidak tersedia', 'pr', V, null, 'none', false, { RELEASE_ID: RID, PROD_CHECK_NO_PLAYWRIGHT: '1' }, 'repo'],
   // Terisolasi (F10): manifest dibuat dari konten yang SUDAH diinjeksi → SHA cocok, kegagalan HARUS dari pemeriksaan browser
   ['[terisolasi] ANALYTICS_SUSPENDED = false', 'pr', V, 'served', 'flagFalse', false, {}, null, /OSCConsent\.suspended = false/],
   ['[terisolasi] flag suspended hilang', 'pr', V, 'served', 'flagMissing', false, {}, null, /OSCConsent\.suspended = undefined|suspended = null/],
@@ -96,9 +109,12 @@ const run = (env) => new Promise(resolve => {
   for (const [name, rel, v, mrel, ij, expectPass, extra = {}, mvar, mustSay] of S) {
     state = { rel, inj: inj[ij] };
     const mpath = path.join(tmp, `m-${rows.length}.json`);
-    if (mrel) { const m = build(mvar === 'wrongVersion' ? '19990101' : v, f => mrel === 'served' ? served(rel, inj[ij], f) : REL[mrel](f)); fs.writeFileSync(mpath, JSON.stringify(m)); }
+    const mver = mvar === 'wrongVersion' ? '19990101' : mvar === 'rid' ? RID : v;
+    if (mrel) { const m = build(mver, f => mrel === 'served' ? served(rel, inj[ij], f) : REL[mrel](f)); fs.writeFileSync(mpath, JSON.stringify(m)); }
     const outp = path.join(tmp, `o-${rows.length}.json`);
-    const code = await run({ PROD_HOST: host, EXPECT: 'release', EXPECT_V: v, MANIFEST: mpath, PROD_OUT: outp, ...extra });
+    // 'repo': tanpa MANIFEST → prod-check memakai docs/claude/release/manifest-<RELEASE_ID>.json dari repo
+    const menv = mvar === 'repo' ? {} : { MANIFEST: mpath };
+    const code = await run({ PROD_HOST: host, EXPECT: 'release', EXPECT_V: v, PROD_OUT: outp, ...menv, ...extra });
     let o = {}; try { o = JSON.parse(fs.readFileSync(outp, 'utf8')); } catch (e) {}
     const all = (o.failures || []).join(' | ');
     const shaOnly = mrel === 'served' && /SHA-256/.test(all);
