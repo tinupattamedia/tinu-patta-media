@@ -18,12 +18,14 @@ const HOST = process.env.PROD_HOST || 'https://osc-crew.com';
 const ORIGIN = new URL(HOST).origin;
 const EXPECT = process.env.EXPECT === 'release';
 const V = process.env.EXPECT_V || '20261203';
-const MANIFEST = process.env.MANIFEST || path.join(ROOT, 'docs/claude/release', `manifest-${V}.json`);
+// RELEASE_ID: id manifest rilis bila HTML berubah tanpa consent.js berubah (?v tetap V). Default = V (perilaku PR #22).
+const RID = process.env.RELEASE_ID || V;
+const MANIFEST = process.env.MANIFEST || path.join(ROOT, 'docs/claude/release', `manifest-${RID}.json`);
 const PAGES = { '/': 'index.html', '/shore-based/': 'shore-based/index.html', '/portal/': 'portal/index.html' };
 const JS = { '/consent.js': 'consent.js', [`/consent.js?v=${V}`]: 'consent.js' };
 const HDR = ['cache-control', 'etag', 'last-modified', 'age', 'expires', 'x-cache', 'x-cache-hits', 'x-served-by', 'via', 'content-type', 'location'];
 const ANALYTICS = /(^|\.)(googletagmanager\.com|google-analytics\.com|analytics\.google\.com|doubleclick\.net|googleadservices\.com)$/;
-const out = { checkedAt: new Date().toISOString(), host: HOST, mode: EXPECT ? `release v=${V}` : 'report-only', manifest: null, resources: {}, network: {}, failures: [] };
+const out = { checkedAt: new Date().toISOString(), host: HOST, mode: EXPECT ? `release v=${V}${RID !== V ? ` id=${RID}` : ''}` : 'report-only', manifest: null, resources: {}, network: {}, failures: [] };
 const fail = m => out.failures.push(m);
 
 async function main() {
@@ -31,7 +33,7 @@ async function main() {
   if (EXPECT) {
     try { manifest = JSON.parse(fs.readFileSync(MANIFEST, 'utf8')); out.manifest = { path: path.relative(ROOT, MANIFEST), version: manifest.version }; }
     catch (e) { fail(`manifest tidak terbaca: ${MANIFEST}`); }
-    if (manifest && manifest.version !== V) fail(`versi manifest ${manifest.version} ≠ ${V}`);
+    if (manifest && manifest.version !== RID) fail(`versi manifest ${manifest.version} ≠ ${RID}`);
   }
   const get = async (p, kind) => {
     const r = await fetch(HOST + p, { redirect: 'manual', headers: { 'User-Agent': 'OSC-prod-check/2 (read-only)' } });
