@@ -21,8 +21,8 @@ permissions:
 env:
   PW_VERSION: '1.63.0'
   # Manifest rilis yang dicocokkan dengan file di branch ini. PR #22 = 20261203; rilis lanjutan event #15 = 20261204-inq
-  # (HTML /shore-based/ berubah, consent.js tidak, sehingga ?v tetap 20261203).
-  RELEASE_MANIFEST: '20261204-inq'
+  # (HTML /shore-based/ berubah, consent.js tidak, sehingga ?v tetap 20261203). 20261206-kbli = teks legalitas KBLI 78200 di /shore-based/ (#8).
+  RELEASE_MANIFEST: '20261206-kbli'
 jobs:
   consent:
     runs-on: ubuntu-latest
