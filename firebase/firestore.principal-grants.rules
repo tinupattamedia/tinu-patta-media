@@ -12,8 +12,23 @@ service cloud.firestore {
     function verified() {
       return signedIn() && request.auth.token.email_verified == true;
     }
+    // R2 (#7 review 7455316521 butir 2/3): admin bukan email hardcoded.
+    // Klaim terkelola (Admin SDK) + dokumen hidup admins/{uid}.active: pencabutan admin langsung berlaku
+    // walau token lama masih membawa klaim (klaim saja bisa basi ±1 jam).
     function isAdmin() {
-      return verified() && request.auth.token.email == 'tinupatta@gmail.com';
+      return verified()
+        && request.auth.token.get('oscAdmin', false) == true
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('active', false) == true;
+    }
+    // Penerbit grant tepercaya (selaras PR #27): identitas layanan backend yang login dengan custom token
+    // (createCustomToken di backend). Admin web (login Google/email) TIDAK bisa menerbitkan/mencabut grant
+    // atau menulis riwayat/proyeksi. Admin SDK sendiri melewati rules; jalur ini dipakai bila backend
+    // memakai SDK klien agar validasi rules tetap berlaku sebagai pertahanan berlapis.
+    function isIssuer() {
+      return signedIn()
+        && request.auth.uid == 'svc-osc-grant-issuer'
+        && request.auth.token.firebase.sign_in_provider == 'custom'
+        && request.auth.token.get('oscGrantIssuer', false) == true;
     }
     function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
     function isRole(r) {
@@ -87,16 +102,16 @@ service cloud.firestore {
       // Grant = metadata administratif privat (admin saja). Principal hanya membaca
       // proyeksi case-scoped di bawahnya, dan hanya bila grant + keputusan + case + config sah.
       match /principalGrants/{principalUid}/cases/{caseId} {
-        allow read: if isAdmin();                                   // S42
-        allow create: if isAdmin() && grantWriteOk(uid, principalUid, caseId);
-        allow update: if isAdmin()
+        allow read: if isAdmin() || isIssuer();                     // S42
+        allow create: if isIssuer() && grantWriteOk(uid, principalUid, caseId);
+        allow update: if isIssuer()
           && (revokeOnly() || (reauthOk() && grantWriteOk(uid, principalUid, caseId)));  // S24/S39
         allow delete: if false;                                     // riwayat tidak dihapus
 
         // Riwayat keputusan immutable; snapshot identik dengan grant pada batch yang sama
         match /history/{decisionRef} {
-          allow read: if isAdmin();
-          allow create: if isAdmin()
+          allow read: if isAdmin() || isIssuer();
+          allow create: if isIssuer()
             && getAfter(grantPath(uid, principalUid, caseId)).data.decisionRef == decisionRef
             && request.resource.data == getAfter(grantPath(uid, principalUid, caseId)).data;
           allow update, delete: if false;
@@ -108,22 +123,22 @@ service cloud.firestore {
             || (docId == 'current' && caseAccess(uid, principalUid, caseId)
                 && grantOf(uid, principalUid, caseId).profileAllowed == true);   // S26
           allow list: if isAdmin();                                  // S07/S41
-          allow create, update: if isAdmin() && docId == 'current' && validProfile();  // S17–S19, S23
-          allow delete: if isAdmin();
+          allow create, update: if isIssuer() && docId == 'current' && validProfile();  // S17–S19, S23
+          allow delete: if isIssuer();
         }
 
         // Manifest: daftar fileId yang boleh dibaca principal pada case ini (tanpa metadata keputusan)
         match /manifest/{docId} {
           allow get: if isAdmin() || (docId == 'current' && caseAccess(uid, principalUid, caseId));
           allow list: if isAdmin();
-          allow create, update: if isAdmin() && docId == 'current'
+          allow create, update: if isIssuer() && docId == 'current'
             && request.resource.data.keys().hasOnly(['schemaVersion', 'profileAllowed', 'fileIds', 'updatedAt'])
             && request.resource.data.keys().hasAll(['schemaVersion', 'profileAllowed', 'fileIds', 'updatedAt'])
             && request.resource.data.schemaVersion == 1
             && request.resource.data.profileAllowed == getAfter(grantPath(uid, principalUid, caseId)).data.profileAllowed
             && request.resource.data.fileIds == getAfter(grantPath(uid, principalUid, caseId)).data.fileIds
             && request.resource.data.updatedAt == request.time;
-          allow delete: if isAdmin();
+          allow delete: if isIssuer();
         }
 
         // Salinan file case-scoped; fileId eksplisit + versi terikat grant (S04, S09, S27, S40)
@@ -133,8 +148,8 @@ service cloud.firestore {
                 && fileId in grantOf(uid, principalUid, caseId).fileIds
                 && resource.data.version == grantOf(uid, principalUid, caseId).fileVersions[fileId]);
           allow list: if isAdmin();
-          allow create, update: if isAdmin() && validProjFile(fileId);
-          allow delete: if isAdmin();
+          allow create, update: if isIssuer() && validProjFile(fileId);
+          allow delete: if isIssuer();
         }
       }
     }
@@ -151,6 +166,12 @@ service cloud.firestore {
       allow read: if isAdmin()
         || (verified() && isRole('principal') && me().approved == true
             && resource.data.principalUid == request.auth.uid);
+      allow write: if false;
+    }
+
+    // ---------- Daftar admin hidup (ditulis Admin SDK saja) ----------
+    match /admins/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
       allow write: if false;
     }
 
@@ -215,7 +236,9 @@ service cloud.firestore {
         && cs.needEndsAt is timestamp && g.expiresAt <= cs.needEndsAt
         && request.time < cs.needEndsAt;
     }
-    // Akses principal ke proyeksi case: 5 dokumen dibaca (users, config, grant, keputusan, case) — S43
+    // Akses principal ke proyeksi case: 5 dokumen dibaca (users, config, grant, keputusan, case) — S43.
+    // Semua pemeriksaan approval/grant/keputusan/case dibaca HIDUP; tidak memakai custom claims (bisa basi).
+    // isAdmin() tidak menambah lookup untuk principal karena klaim oscAdmin diperiksa sebelum get(admins).
     function caseAccess(c, p, k) {
       return verified() && request.auth.uid == p
         && isUuid(k)
@@ -230,7 +253,7 @@ service cloud.firestore {
       return ['schemaVersion', 'status', 'purpose', 'purposeVersion', 'decisionRef', 'legalBasisCode',
               'noticeVersion', 'issuedAt', 'expiresAt', 'profileAllowed', 'fileIds', 'fileVersions'];
     }
-    // Aktivasi/otorisasi ulang oleh admin (S20, S21, S28, S31–S35)
+    // Aktivasi/otorisasi ulang oleh penerbit tepercaya (S20, S21, S28, S31–S35)
     function grantWriteOk(c, p, k) {
       let n = request.resource.data;
       return n.keys().hasOnly(grantKeys()) && n.keys().hasAll(grantKeys())
