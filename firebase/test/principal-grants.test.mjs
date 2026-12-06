@@ -169,10 +169,10 @@ function writeMatrix() {
     lines.push(`| ${s} | ${rs.length} | ${ea}/${ed} | ${aa}/${ad} | ${match ? 'ya' : 'TIDAK'} | ${why} |`);
   }
   for (const [s, why] of Object.entries(NOT_TESTED)) lines.push(`| ${s} | 0 | – | – | NOT TESTED | ${why} |`);
-  const md = `### Matriks grant principal (emulator, sintetis)\\n\\nTotal asersi: ${ROWS.length}; tidak cocok: ${ROWS.filter((r) => r.expected !== r.actual).length}\\n\\n${lines.join('\\n')}\\n`;
+  const md = `### Matriks grant principal (emulator, sintetis)\n\nTotal asersi: ${ROWS.length}; tidak cocok: ${ROWS.filter((r) => r.expected !== r.actual).length}\n\n${lines.join('\n')}\n`;
   try { mkdirSync(new URL('../test-results/', import.meta.url), { recursive: true }); } catch {}
   try { writeFileSync(new URL('../test-results/grants-matrix.json', import.meta.url), JSON.stringify(ROWS, null, 1)); } catch {}
-  console.log('\\n' + md);
+  console.log('\n' + md);
   if (process.env.GITHUB_STEP_SUMMARY) { try { appendFileSync(process.env.GITHUB_STEP_SUMMARY, md); } catch {} }
 }
 
@@ -401,12 +401,12 @@ sc('S34: expiresAt hilang/null/string/<= issuedAt ditolak (baca)', async () => {
 });
 sc('S35: enam purpose — tepat batas maksimum allow, +1 detik deny (validasi baca)', async () => {
   for (const [purpose, days] of Object.entries(MAX)) {
-    for (const [extra, ok] of [[0, true], [1000, false]]) {
+    for (const [extra, allow] of [[0, true], [1000, false]]) {
       await env.clearFirestore();
       const f = fx();
       setA(f, { purpose, expiresAt: ts(f.issued + days * D + extra) });
       await seed(f);
-      if (ok) await ok(profA(p1()), `${purpose} tepat`);
+      if (allow) await ok(profA(p1()), `${purpose} tepat`);
       else await no(profA(p1()), `${purpose} +1s`);
     }
   }
