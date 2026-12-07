@@ -664,7 +664,7 @@ sc('R3-REPLAY: A → B → A ditolak; keputusan basi ditolak; revisi segar allow
   // create grant baru dengan decisionRef yang riwayatnya sudah ada (path grant dihapus backend)
   await backend((d) => deleteDoc(doc(d, gp(C1, P1, CASE_A))));
   await no(rev('DEC-2026-0003'), 'create ulang dengan riwayat pra-ada');
-  const snap = await backend((d) => getDoc(doc(d, `${gp(C1, P1, CASE_A)}/history/DEC-2026-0001`)));
+  let snap; await backend(async (d) => { snap = await getDoc(doc(d, `${gp(C1, P1, CASE_A)}/history/DEC-2026-0001`)); });
   assert.equal(snap.data().decisionRef, 'DEC-2026-0001');                // riwayat A tidak tertimpa
 });
 sc('R3-ROLLBACK: rollback deny-first (config off) — tanpa sharedWith, admin tidak terkunci', async () => {
