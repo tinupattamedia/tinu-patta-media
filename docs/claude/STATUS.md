@@ -1,10 +1,8 @@
 # Status pekerjaan teknis Claude — osc-crew.com
 
-Diperbarui: 8 Desember 2026, 07.00 WITA. Kategori: **Berhasil** (tayang di produksi, ada bukti uji), **Dikembangkan** (branch/PR, belum tayang), **Belum diuji**, **Kendala**.
+Diperbarui: 2 Desember 2026, 07.00 WITA. Kategori: **Berhasil** (ada bukti uji), **Dikembangkan**, **Belum diuji**, **Kendala**.
 
-Analitik: **Google Analytics 4 dan GTM tidak aktif** sejak 5 Des 2026 05.04 WITA (Temporary Full GTM Block, keputusan #6). Ada jeda data GA4 sejak saat itu; ini bukan berarti tidak ada pengunjung.
-
-## Berhasil
+## Berhasil (berjalan di produksi, diuji di browser)
 
 | Fitur | Bukti uji |
 |---|---|
@@ -12,6 +10,7 @@ Analitik: **Google Analytics 4 dan GTM tidak aktif** sejak 5 Des 2026 05.04 WITA
 | Dua bahasa ID/EN | Tombol ID/EN mengganti teks seluruh halaman |
 | Integrasi media (YouTube, Instagram, Facebook, TikTok) | Kartu media tampil di produksi |
 | Tombol WhatsApp, tombol pasang aplikasi (PWA) | Diuji klik di Chrome |
+| Google Analytics 4 (tag GTM-T5CCMBXD) | Hit tercatat di laporan GA4 |
 | Favicon, data terstruktur Organization (areaServed: Worldwide), sitemap, robots | File dapat diakses; Search Console terverifikasi |
 | Bagian Tarif layanan (IDR) | Tampil di osc-crew.com/#tarif |
 | Portal OSC: login email/Google, peran crew & principal, admin | Admin login dan semua tab terbuka |
@@ -24,46 +23,28 @@ Analitik: **Google Analytics 4 dan GTM tidak aktif** sejak 5 Des 2026 05.04 WITA
 | API key Firebase dibatasi ke osc-crew.com, www, firebaseapp.com, web.app (issue #4) | Uji 30 Nov 2026 19.45 WITA: permintaan dari console.cloud.google.com ditolak (403 "referer blocked"); dari osc-crew.com diterima (200); login admin Google di portal berhasil |
 | CSP dasar portal tahap 1 (PR #13, issue #5): `object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests` | Uji Playwright 1 Des 2026: tampilan portal sama dengan versi sebelumnya, 0 pelanggaran CSP, 0 error JS; `<base>` dan `<object>` dari domain luar terblokir. Deployment GitHub Pages commit 1240ce0 sukses (22:45 UTC). Pemeriksaan langsung osc-crew.com dari lingkungan terjadwal tidak bisa (domain diblokir proxy sandbox) — perlu dicek di sesi interaktif |
 | Halaman Shore-Based Manpower `/shore-based/` (PR #16, issue #8, disetujui Direktur 1 Des 2026) | Playwright desktop 1280 & ponsel 390: tanpa error JS, tanpa scroll horizontal, ID/EN berfungsi; `node --check` skrip; sitemap valid; deployment GitHub Pages 63c8480 sukses |
-| **Temporary Full GTM Block** (PR #22, issue #6): GTM/GA4 **tidak dimuat sama sekali**, termasuk bagi pengunjung yang dulu memberi persetujuan; panel "Pengaturan privasi" ID/EN bersifat informatif (tidak menyatakan analitik aktif); cookie analitik lama dibersihkan; portal tanpa analitik. Menggantikan Consent Mode v2 (PR #20) | Rilis 5 Des 2026 05.04 WITA (merge `ba398bc`), CI 631 asersi lulus. **Verifikasi harian 8 Des 2026 ±06.50 WITA**: run VERIF_RUN (lihat PR); sebelumnya 7 Des 06.43 WITA run 47711755439 (`expect_release=20261203`, manifest `20261206-kbli`) — SHA-256 produksi cocok, `suspendedFlag: true` di `/`, `/shore-based/`, `/portal/`, 0 percobaan GTM/GA4, `failures: []` |
-| Event `shore_based_inquiry_click` dengan 4 parameter spesifikasi final (PR #24, issue #15). **Tidak mengirim apa pun selama Full GTM Block** | Merge `def8c21` 6 Des 2026 05.59 WITA; verifikasi produksi run 47574507670 lulus (manifest `20261204-inq`, 0 GTM/GA4) |
-| Teks legalitas KBLI 78200 ID/EN di `/shore-based/` (PR #29, issue #8; teks disetujui Direktur 6 Des 2026) — tanpa klaim 78102/P3MI | Merge `042d004` 6 Des 2026 14.01 WITA; Pages run 47615829734 sukses; verifikasi run 47616008124 dan 47711755439 lulus (manifest `20261206-kbli`) |
-| Notifikasi email otomatis pendaftaran & permintaan baru dari portal (PR #19, webhook Zapier → recruitment@) | 1 Des 2026: 2 draft run + 1 live run dari osc-crew.com berstatus Sent; `node --check` modul portal lulus |
+| Consent Mode v2 Basic (PR #20, issue #6): GTM/GA4 hanya dimuat setelah "Terima analitik"; banner ID/EN + "Pengaturan privasi" di footer; portal tanpa analitik | Playwright 2 Des 2026, desktop 1280 & ponsel 390: 72/72 uji lulus (0 permintaan GTM/GA sebelum pilihan & setelah tolak; tepat 1 GTM setelah terima dengan 4 flag default denied → analytics granted; tanpa replay event; tarik persetujuan menghapus cookie _ga dan tab lain ikut; portal 0 GTM; storage diblokir → tanpa analitik; tanpa error JS/scroll horizontal). Deployment GitHub Pages 92a9877 sukses (22:45 UTC). Cek langsung osc-crew.com + Tag Assistant menunggu sesi interaktif |
 
-## Dikembangkan
+## Dikembangkan (branch `claude/technical-development`, belum di produksi)
 
-| PR / branch | Isi | Status |
-|---|---|---|
-| #28 `claude/principal-grants` (issue #7) | Draf aturan Firestore berbagi dokumen per principal per case + uji emulator sintetis. R2 (7 Des): grant hanya diterbitkan backend, admin lewat klaim + dokumen hidup. **R3 (8 Des, HEAD 1bbfe4a)**: proyeksi file metadata saja (isi berkas hanya lewat proxy teraudit), kill switch penerbit, anti-replay keputusan A→B→A, rollback deny-first tanpa `sharedWith`; branch disejajarkan dengan `gh-pages` | Draf. Aturan produksi tidak berubah. Publikasi ke Firebase Console butuh keputusan Direktur dan sesi interaktif |
-| #27 `claude/blaze-backend-design` (issue #15) | Dokumen desain backend Firebase Blaze P0–P3: inventaris, estimasi biaya, RFQ, dokumen, webhook Midtrans | Dokumen saja; menunggu review ChatGPT. Tanpa aktivasi billing |
-| #25 `claude/company-profile-pdf` | Company profile versi publik (`/docs/OSC-Company-Profile.pdf`) | Menunggu revisi teks legalitas (78200) dan review |
-| PR status ini `claude/status-2026-12-08` | Pembaruan dokumen ini; menggantikan #30 (7 Des) dan #26 | Menunggu `[ChatGPT] APPROVED` |
 
 ## Belum diuji
 
-- Reaktivasi GA4/GTM: syaratnya inventaris container GTM read-only (tag Custom HTML/iklan) dan keputusan resmi. Itu butuh sesi interaktif dengan akses admin GTM. Sampai saat itu tidak ada pengiriman GA4 nyata, termasuk event `shore_based_inquiry_click`.
-- Residual Full GTM Block: tab lama dan cache riwayat (bfcache) nyata belum terverifikasi di browser pengguna.
 - Alur penuh calon crew dan principal dengan akun terpisah (daftar → unggah dokumen → permintaan → interview → tagihan → bayar).
 - App Check (reCAPTCHA) untuk portal.
 - Login nyata (email/Google) setelah CSP tahap 1 — risiko rendah karena direktif tidak menyentuh script/connect/frame.
-- CSP tahap 2 (`script-src`/`connect-src`/`frame-src` dengan hash) — butuh uji login penuh di sesi interaktif.
-- Halaman kebijakan privasi `/privasi/` — draf ada, belum boleh tayang sebelum Direktur mengesahkan pengendali/kontak, retensi, dasar hukum, transfer, dan #7.
-- Aturan berbagi per principal (#28): skenario S10–S12, S14, S16, S30, S44 di luar kemampuan uji aturan Firestore (butuh backend/keputusan). Proxy unduhan teraudit (audit sebelum kirim, gagal audit = tolak) belum diuji secara sintetis; perilaku UI portal saat migrasi `sharedWith` belum diuji.
+- Pengiriman GA4 nyata setelah "Terima analitik" (Tag Assistant) dan inventaris container GTM (tag Custom HTML/iklan?) — menunggu sesi interaktif dengan akses admin GTM.
+- Halaman kebijakan privasi `/privasi/` — draf ChatGPT ada, belum boleh tayang sebelum Direktur mengesahkan pengendali/kontak, retensi, dasar hukum, transfer, dan #7.
+- CSP tahap 2 (`script-src`/`connect-src`/`frame-src` dengan hash) — butuh uji login penuh di sesi interaktif dan selaras dengan Consent Mode (#6).
 - Pembayaran Midtrans produksi (akun masih ditinjau Midtrans sejak 30 Nov 2026).
 
 ## Kendala
 
-Menunggu keputusan Direktur:
-- Paket Firebase Blaze (biaya) untuk Storage, Cloud Functions, webhook Midtrans, dan unduhan dokumen lewat proxy. Desain dan estimasi ada di PR #27; belum ada aktivasi.
-- Pengesahan kebijakan privasi dan keputusan UU PDP (retensi, dasar hukum, transfer); daftar resmi dasar hukum/purpose untuk #7.
-- Publikasi aturan Firestore baru (#7), migrasi data `sharedWith` lama, dan pemasangan klaim admin/penerbit (perubahan konfigurasi Firebase, sesi interaktif).
-- Inventaris dan keputusan reaktivasi GTM/GA4.
-
-Teknis:
-- Tanpa Blaze, dokumen disimpan di Firestore maks. 650 KB per file.
+- Firebase Storage dan Cloud Functions butuh paket Blaze (kartu pembayaran); dokumen sementara disimpan di Firestore maks. 650 KB.
+- Webhook Midtrans otomatis butuh komponen server (Cloud Functions/Blaze atau Cloudflare Worker).
 - Lingkungan kerja Claude tidak bisa mengunduh emulator Firestore; uji aturan dijalankan di GitHub Actions.
-- `docs/claude/STATUS.md` di `gh-pages` belum diperbarui sejak 2 Des 2026 karena PR status harian (#26, #30) belum mendapat `[ChatGPT] APPROVED`. Begitu PR status di-merge, dokumen ini menjadi sumber terkini.
-- Lingkungan tugas terjadwal tidak bisa membuka osc-crew.com secara langsung (diblokir proxy). Verifikasi produksi memakai workflow `Consent / Full GTM Block tests` di GitHub Actions dan status deployment GitHub Pages.
+- Lingkungan tugas terjadwal tidak bisa membuka osc-crew.com, www.gstatic.com, dan googleapis (diblokir proxy); uji portal memakai SDK Firebase dari npm dan verifikasi produksi lewat status deployment GitHub Pages.
 
 ## Catatan proses
 
-Sejak 30 Nov 2026 pekerjaan Claude dikerjakan di branch `claude/*` dan masuk ke `gh-pages` lewat pull request. Sejak 3 Des 2026 merge memakai dual-agent review (Claude menyiapkan PR dan uji; ChatGPT menulis `[ChatGPT] APPROVED #N`); keputusan di luar kewenangan agen tetap ke Direktur.
+Sebelum protokol kolaborasi ini, perubahan Claude dikirim langsung ke `gh-pages` (produksi). Mulai 30 Nov 2026, pekerjaan Claude dikerjakan di branch `claude/*` dan masuk ke `gh-pages` lewat pull request.
