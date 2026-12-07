@@ -24,11 +24,15 @@ service cloud.firestore {
     // (createCustomToken di backend). Admin web (login Google/email) TIDAK bisa menerbitkan/mencabut grant
     // atau menulis riwayat/proyeksi. Admin SDK sendiri melewati rules; jalur ini dipakai bila backend
     // memakai SDK klien agar validasi rules tetap berlaku sebagai pertahanan berlapis.
+    // R3 (review 7477803319 butir 2): kill switch darurat penerbit. Dokumen hidup issuers/{uid}.active
+    // dibaca pada setiap operasi, sehingga token penerbit lama (≤1 jam) langsung ditolak setelah
+    // dinonaktifkan lewat Admin SDK, tanpa menunggu token kedaluwarsa.
     function isIssuer() {
       return signedIn()
         && request.auth.uid == 'svc-osc-grant-issuer'
         && request.auth.token.firebase.sign_in_provider == 'custom'
-        && request.auth.token.get('oscGrantIssuer', false) == true;
+        && request.auth.token.get('oscGrantIssuer', false) == true
+        && get(/databases/$(database)/documents/issuers/$(request.auth.uid)).data.get('active', false) == true;
     }
     function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
     function isRole(r) {
@@ -141,7 +145,10 @@ service cloud.firestore {
           allow delete: if isIssuer();
         }
 
-        // Salinan file case-scoped; fileId eksplisit + versi terikat grant (S04, S09, S27, S40)
+        // Metadata file case-scoped; fileId eksplisit + versi terikat grant (S04, S09, S27, S40).
+        // R3 (review 7477803319 butir 1): proyeksi ini METADATA SAJA — tanpa isi berkas, path Storage,
+        // atau URL. Isi berkas hanya dikirim lewat proxy backend teraudit (#27): audit ditulis lebih dulu,
+        // gagal audit = tolak. Tidak ada jalur baca langsung isi berkas oleh principal.
         match /files/{fileId} {
           allow get: if isAdmin()
             || (caseAccess(uid, principalUid, caseId)
@@ -167,6 +174,11 @@ service cloud.firestore {
         || (verified() && isRole('principal') && me().approved == true
             && resource.data.principalUid == request.auth.uid);
       allow write: if false;
+    }
+
+    // ---------- Status penerbit hidup / kill switch (ditulis Admin SDK saja) — R3 ----------
+    match /issuers/{uid} {
+      allow read, write: if false;
     }
 
     // ---------- Daftar admin hidup (ditulis Admin SDK saja) ----------
@@ -274,6 +286,9 @@ service cloud.firestore {
         && configOk()
         && decisionMatches(get(/databases/$(database)/documents/authorizationDecisions/$(n.decisionRef)).data, n, c, p, k)
         && caseMatches(get(/databases/$(database)/documents/cases/$(k)).data, n, c, p)
+        // R3 (butir 3): anti-replay. Riwayat untuk decisionRef ini harus BELUM ada sebelum batch
+        // (A → B → A ditolak) dan dibuat dalam batch yang sama.
+        && !exists(/databases/$(database)/documents/crews/$(c)/principalGrants/$(p)/cases/$(k)/history/$(n.decisionRef))
         && existsAfter(/databases/$(database)/documents/crews/$(c)/principalGrants/$(p)/cases/$(k)/history/$(n.decisionRef));
     }
     // Pencabutan: hanya status active → revoked + revokedAt waktu server
@@ -284,9 +299,12 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'revokedAt']);
     }
     // Otorisasi ulang: wajib decisionRef baru; purpose case tidak boleh berubah (case baru bila berubah)
+    // R3 (butir 3): keputusan harus segar — disetujui SETELAH grant yang sedang berlaku diterbitkan.
     function reauthOk() {
       return request.resource.data.decisionRef != resource.data.decisionRef
-        && request.resource.data.purpose == resource.data.purpose;
+        && request.resource.data.purpose == resource.data.purpose
+        && get(/databases/$(database)/documents/authorizationDecisions/$(request.resource.data.decisionRef)).data.approvedAt
+             > resource.data.issuedAt;
     }
     function validCert(x) {
       return x is map
@@ -318,16 +336,15 @@ service cloud.firestore {
         && certAt(x.certifications, 9)
         && x.updatedAt == request.time;
     }
+    // R3: metadata saja. Field 'data' (isi base64), storagePath, url, downloadUrl dll. ditolak oleh allowlist.
     function validProjFile(fileId) {
       let f = request.resource.data;
-      return f.keys().hasOnly(['fileId', 'version', 'type', 'size', 'data', 'updatedAt'])
-        && f.keys().hasAll(['fileId', 'version', 'type', 'size', 'data', 'updatedAt'])
+      return f.keys().hasOnly(['fileId', 'version', 'type', 'size', 'updatedAt'])
+        && f.keys().hasAll(['fileId', 'version', 'type', 'size', 'updatedAt'])
         && f.fileId == fileId && fileId.matches('^[A-Z][A-Z0-9-]{1,39}$')
         && f.version is int && f.version >= 1
         && f.type in ['application/pdf', 'image/jpeg', 'image/png', 'image/webp']
-        && f.size is int
-        && f.data is string && f.data.size() < 900000
-        && f.data.matches('^data:(application/pdf|image/(jpeg|png|webp));base64,.*')
+        && f.size is int && f.size >= 1 && f.size <= 10485760
         && f.updatedAt == request.time;
     }
 

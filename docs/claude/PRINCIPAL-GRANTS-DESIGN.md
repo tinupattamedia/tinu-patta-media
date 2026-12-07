@@ -94,6 +94,18 @@ Matriks expected/actual per skenario dihasilkan otomatis oleh suite (log job dan
 
 Tetap: tidak ada merge, publikasi Console, perubahan konfigurasi, atau data asli. Penerapan klaim admin/penerbit dan migrasi `sharedWith` butuh keputusan Direktur.
 
+## Revisi R3 (8 Des 2026) — tanggapan review 7477803319 (PR28-R2-SECURITY-REVIEW)
+
+| Butir | Tindakan R3 | Bukti |
+|---|---|---|
+| (1) Baca langsung isi berkas vs proxy wajib | Proyeksi `files/{fileId}` kini **metadata saja** (`fileId`, `version`, `type`, `size`, `updatedAt`). Field `data`, `storagePath`, `url`, `downloadUrl`, `signedUrl`, `gsUri`, `bytes`, dll. ditolak allowlist. Isi berkas **hanya** lewat proxy backend teraudit (#27): validasi hidup 5 dokumen + `fileId ∈ grant.fileIds` + versi cocok → tulis audit → baru kirim; gagal audit = tolak, `Cache-Control: no-store`. Tidak ada jalur baca isi berkas oleh principal di rules. | R3-PROXY, R3-STATIC |
+| (2) Kill switch darurat penerbit | `isIssuer()` membaca dokumen hidup `issuers/{uid}.active` (ditulis Admin SDK saja). Token penerbit lama ditolak seketika untuk tulis **dan** baca; dokumen hilang = tolak; klien tidak bisa mengaktifkan ulang. Siklus hidup identitas layanan (rotasi kunci, nonaktif) dicatat di desain #27. | R3-ISSUER-KILL |
+| (3) Replay A → B → A | `grantWriteOk` mewajibkan `!exists(history/{decisionRef})` sebelum batch **dan** `existsAfter` sesudahnya. Celah R2 nyata: menulis grant dengan `decisionRef` lama tanpa history di batch lolos karena `existsAfter` membaca riwayat lama — kini ditolak. Otorisasi ulang juga mewajibkan keputusan **segar** (`approvedAt` > `issuedAt` grant berlaku). | R3-REPLAY |
+| (4) Rollback deny-first | Rollback **bukan** publikasi ulang aturan lama yang memuat `sharedWith`. Urutan: (a) kill switch `config/principalGrants.approved=false` (principal ditolak, tanpa fallback), (b) bila perlu `issuers/{uid}.active=false`, (c) perbaikan maju lewat PR. Admin (klaim + dokumen hidup) dan crew tetap punya akses; tidak ada lockout. | R3-ROLLBACK, R3-STATIC |
+| (5) Retarget + isi PR | Branch digabung dengan `gh-pages` 042d004; CI dijalankan ulang; deskripsi PR diperbarui ke cakupan R3. | CI PR #28 |
+
+Tetap NOT TESTED: S10/S11 (uji backend sintetis proxy + audit fail-closed), S12, S14, S16/S30/S44, serta perilaku UI portal saat migrasi. Gerbang publikasi: uji backend sintetis, uji UI/migrasi `sharedWith`, keputusan Direktur (register privat dasar hukum/retensi, anggaran backend), sesi interaktif Console.
+
 ## Rollback
 
-Draf ini tidak mengubah produksi. Bila suatu saat dipublikasikan, rollback = publikasi ulang `firebase/firestore.rules` saat ini di Firebase Console (sesi interaktif Direktur), tanpa mengembalikan akses `sharedWith` yang lebih luas di luar yang memang berlaku sebelum publikasi.
+Draf ini tidak mengubah produksi. Bila suatu saat dipublikasikan, rollback bersifat **deny-first** (lihat R3 butir 4): kill switch `config/principalGrants.approved=false` lewat Admin SDK, lalu perbaikan maju. Aturan lama yang memuat `sharedWith` **tidak** dipublikasikan ulang.

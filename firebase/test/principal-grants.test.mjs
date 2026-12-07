@@ -70,6 +70,7 @@ function fx() {
     },
     config: { approved: true, version: 1 },
     admins: { 'SYN-ADMIN': { active: true } },
+    issuers: { [ISSUER_UID]: { active: true } },   // R3: kill switch penerbit hidup
     crews: { [C1]: { name: 'SYN Crew', email: C1_TOKEN.email, phone: '0000', status: 'interview', sharedWith: [P1], adminNote: 'SYN-INTERNAL' } },
     legacyFiles: { [`crews/${C1}/files/SYN-LEGACY`]: { name: 'syn.pdf', type: 'application/pdf', size: 1, data: PDF } },
     cases: {
@@ -90,9 +91,9 @@ function fx() {
         schemaVersion: 1, positionCode: 'AB', departmentCode: 'DECK', experienceBand: 'Y3_5', certifications: [], updatedAt: ts(issued),
       },
       [`${gp(C1, P1, CASE_B)}/manifest/current`]: { schemaVersion: 1, profileAllowed: false, fileIds: ['SYN-CERT-01'], updatedAt: ts(issued) },
-      [`${gp(C1, P1, CASE_B)}/files/SYN-CERT-01`]: { fileId: 'SYN-CERT-01', version: 1, type: 'application/pdf', size: 9, data: PDF, updatedAt: ts(issued) },
-      [`${gp(C1, P1, CASE_B)}/files/SYN-CERT-02`]: { fileId: 'SYN-CERT-02', version: 1, type: 'application/pdf', size: 9, data: PDF, updatedAt: ts(issued) },
-      [`${gp(C1, P1, CASE_A)}/files/SYN-CERT-01`]: { fileId: 'SYN-CERT-01', version: 1, type: 'application/pdf', size: 9, data: PDF, updatedAt: ts(issued) },
+      [`${gp(C1, P1, CASE_B)}/files/SYN-CERT-01`]: { fileId: 'SYN-CERT-01', version: 1, type: 'application/pdf', size: 9, updatedAt: ts(issued) },
+      [`${gp(C1, P1, CASE_B)}/files/SYN-CERT-02`]: { fileId: 'SYN-CERT-02', version: 1, type: 'application/pdf', size: 9, updatedAt: ts(issued) },
+      [`${gp(C1, P1, CASE_A)}/files/SYN-CERT-01`]: { fileId: 'SYN-CERT-01', version: 1, type: 'application/pdf', size: 9, updatedAt: ts(issued) },
     },
   };
 }
@@ -103,6 +104,7 @@ async function seed(f) {
     const w = [];
     if (f.config) w.push(setDoc(doc(s, 'config/principalGrants'), f.config));
     for (const [k, v] of Object.entries(f.admins || {})) w.push(setDoc(doc(s, `admins/${k}`), v));
+    for (const [k, v] of Object.entries(f.issuers || {})) w.push(setDoc(doc(s, `issuers/${k}`), v));
     for (const [k, v] of Object.entries(f.users)) w.push(setDoc(doc(s, `users/${k}`), v));
     for (const [k, v] of Object.entries(f.crews)) w.push(setDoc(doc(s, `crews/${k}`), v));
     for (const [k, v] of Object.entries(f.cases)) w.push(setDoc(doc(s, `cases/${k}`), v));
@@ -150,7 +152,7 @@ async function no(p, label = '') {
 }
 const NOT_TESTED = {
   'S10': 'log akses tepercaya — butuh backend termediasi (#27); rules tidak mencatat baca',
-  'S11': 'fail-closed backend + unduhan lewat proxy terautentikasi #27 (menggantikan signed URL)',
+  'S11': 'proxy teraudit #27: audit sebelum kirim, gagal audit = tolak — butuh uji backend sintetis; rules: isi berkas tidak bisa dibaca langsung (R3-PROXY)',
   'S12': 'salinan terunduh tidak bisa ditarik — kontrol kontrak/operasional',
   'S14': 'retensi/legal hold — menunggu keputusan Direktur (UU PDP)',
   'S16': 'cache/logout/salinan offline portal — bukan cakupan rules; consent-block hanya membuktikan 0 GTM/GA4',
@@ -491,7 +493,8 @@ sc('S39: perpanjangan/ubah purpose/scope tanpa keputusan baru deny; revisi sah a
   const f = fx();
   // keputusan baru DEC-2026-0003 untuk case A, cakupan sama, expiry baru
   const newExp = ts(f.now + 13 * D);
-  f.decisions['DEC-2026-0003'] = { ...f.decisions['DEC-2026-0001'], expiresAt: newExp };
+  // R3: keputusan baru harus disetujui SETELAH grant berlaku diterbitkan (keputusan segar)
+  f.decisions['DEC-2026-0003'] = { ...f.decisions['DEC-2026-0001'], expiresAt: newExp, approvedAt: ts(f.now - 60e3) };
   await seed(f);
   const a = issuer();
   const gref = doc(a, gp(C1, P1, CASE_A));
@@ -597,4 +600,91 @@ sc('R2-EVAL: deny karena dokumen hilang (evaluation error) punya kontrol positif
     const e = await no(profA(p1()), `${label}: deny`);
     assert.equal(e.code, 'permission-denied', label);     // alasan: ditolak rules, bukan error jaringan/emulator
   }
+});
+
+
+// ========== R3: tindak lanjut review ChatGPT 7477803319 (PR28-R2-SECURITY-REVIEW) ==========
+const META = (id, v = 1) => ({ fileId: id, version: v, type: 'application/pdf', size: 9, updatedAt: serverTimestamp() });
+sc('R3-PROXY: proyeksi file metadata saja; isi berkas/path/URL tidak bisa masuk; tanpa jalur baca isi berkas', async () => {
+  await seed(fx());
+  const F = `${gp(C1, P1, CASE_B)}/files/SYN-CERT-03`;
+  await ok(setDoc(doc(issuer(), F), META('SYN-CERT-03')), 'metadata sah');
+  await no(setDoc(doc(issuer(), F), { ...META('SYN-CERT-03'), data: 'data:application/pdf;base64,U1lO' }), 'isi base64');
+  for (const k of ['storagePath', 'url', 'downloadUrl', 'signedUrl', 'gsUri', 'bytes', 'contentB64', 'name']) {
+    await no(setDoc(doc(issuer(), F), { ...META('SYN-CERT-03'), [k]: 'SYN' }), k);
+  }
+  await no(setDoc(doc(issuer(), F), { ...META('SYN-CERT-03'), size: 0 }), 'size 0');
+  // principal dengan grant sah: metadata terbaca, tidak ada field isi/lokasi berkas di dalamnya
+  const snap = await ok(certB(p1()), 'principal baca metadata');
+  assert.deepEqual(Object.keys(snap.data()).sort(), ['fileId', 'size', 'type', 'updatedAt', 'version']);
+  // berkas asli (legacy, berisi data) tetap tertutup bagi principal
+  await no(getDoc(doc(p1(), `crews/${C1}/files/SYN-LEGACY`)), 'berkas asli');
+  await no(getDocs(collection(p1(), `crews/${C1}/files`)), 'list berkas asli');
+});
+sc('R3-ISSUER-KILL: kill switch penerbit langsung berlaku untuk token penerbit lama (tulis & baca)', async () => {
+  const f = fx(); await seed(f);
+  const tok = issuer();                                      // satu konteks/token sebelum & sesudah
+  await ok(getDoc(doc(tok, gp(C1, P1, CASE_A))), 'sebelum: baca grant');
+  await ok(setDoc(doc(tok, `${gp(C1, P1, CASE_B)}/files/SYN-CERT-04`), META('SYN-CERT-04')), 'sebelum: tulis metadata');
+  await backend((d) => updateDoc(doc(d, `issuers/${ISSUER_UID}`), { active: false }));
+  await no(getDoc(doc(tok, gp(C1, P1, CASE_A))), 'sesudah: baca grant, token sama');
+  await no(setDoc(doc(tok, `${gp(C1, P1, CASE_B)}/files/SYN-CERT-05`), META('SYN-CERT-05')), 'sesudah: tulis metadata');
+  await no(updateDoc(doc(tok, gp(C1, P1, CASE_A)), { status: 'revoked', revokedAt: serverTimestamp() }), 'sesudah: revoke');
+  await no(getDoc(doc(tok, `${gp(C1, P1, CASE_A)}/history/DEC-2026-0001`)), 'sesudah: baca history');
+  // dokumen issuers hilang = tolak; klien mana pun tidak bisa mengaktifkan kembali
+  await backend((d) => deleteDoc(doc(d, `issuers/${ISSUER_UID}`)));
+  await no(getDoc(doc(tok, gp(C1, P1, CASE_A))), 'dokumen issuers hilang');
+  for (const d of [tok, admin(), p1()]) await no(setDoc(doc(d, `issuers/${ISSUER_UID}`), { active: true }), 'aktifkan ulang via klien');
+  // akses principal yang sah tidak bergantung pada status penerbit (pencabutan principal lewat config/grant)
+  await ok(profA(p1()), 'principal tetap sah');
+});
+sc('R3-REPLAY: A → B → A ditolak; keputusan basi ditolak; revisi segar allow', async () => {
+  const f = fx();
+  const exp = ts(f.now + 12 * D);
+  f.decisions['DEC-2026-0003'] = { ...f.decisions['DEC-2026-0001'], expiresAt: exp, approvedAt: ts(f.now - 60e3) };
+  f.decisions['DEC-2026-0004'] = { ...f.decisions['DEC-2026-0001'], expiresAt: exp, approvedAt: ts(f.issued - D) }; // basi
+  f.decisions['DEC-2026-0001'].expiresAt = exp;
+  // approvedAt DEC-0001 sengaja di depan agar uji freshness lolos: penolakan B → A murni karena riwayat sudah ada
+  f.decisions['DEC-2026-0001'].approvedAt = ts(f.now + H);
+  const gA = f.grants[gp(C1, P1, CASE_A)];
+  f.extra[`${gp(C1, P1, CASE_A)}/history/DEC-2026-0001`] = { ...gA };   // riwayat A pra-ada (immutable)
+  await seed(f);
+  const a = issuer();
+  const gref = doc(a, gp(C1, P1, CASE_A));
+  const rev = (ref) => {
+    const g = { ...gA, decisionRef: ref, issuedAt: serverTimestamp(), expiresAt: exp };
+    const b = writeBatch(a); b.set(gref, g); b.set(doc(a, `${gp(C1, P1, CASE_A)}/history/${ref}`), g); return b.commit();
+  };
+  await no(rev('DEC-2026-0004'), 'keputusan basi (approvedAt < issuedAt grant)');
+  await ok(rev('DEC-2026-0003'), 'A → B (keputusan segar)');
+  await no(rev('DEC-2026-0001'), 'B → A (replay decisionRef lama, riwayat sudah ada)');
+  // Celah R2 yang ditutup R3: tanpa menulis history di batch, existsAfter(history lama) bernilai true.
+  // R3 mewajibkan !exists(history) sebelum batch, sehingga replay ini ditolak.
+  await no(setDoc(gref, { ...gA, decisionRef: 'DEC-2026-0001', issuedAt: serverTimestamp(), expiresAt: exp }), 'replay tanpa history');
+  // create grant baru dengan decisionRef yang riwayatnya sudah ada (path grant dihapus backend)
+  await backend((d) => deleteDoc(doc(d, gp(C1, P1, CASE_A))));
+  await no(rev('DEC-2026-0003'), 'create ulang dengan riwayat pra-ada');
+  const snap = await backend((d) => getDoc(doc(d, `${gp(C1, P1, CASE_A)}/history/DEC-2026-0001`)));
+  assert.equal(snap.data().decisionRef, 'DEC-2026-0001');                // riwayat A tidak tertimpa
+});
+sc('R3-ROLLBACK: rollback deny-first (config off) — tanpa sharedWith, admin tidak terkunci', async () => {
+  const f = fx(); await seed(f);
+  await ok(profA(p1()), 'sebelum: akses grant sah');
+  await backend((d) => updateDoc(doc(d, 'config/principalGrants'), { approved: false }));  // kill switch grant
+  await no(profA(p1()), 'grant: profil');
+  await no(certB(p1()), 'grant: metadata file');
+  await no(getDoc(doc(p1(), `crews/${C1}`)), 'legacy sharedWith: profil crew');
+  await no(getDoc(doc(p1(), `crews/${C1}/files/SYN-LEGACY`)), 'legacy sharedWith: berkas');
+  await ok(getDoc(doc(admin(), `crews/${C1}`)), 'admin: profil crew');
+  await ok(getDoc(doc(admin(), `crews/${C1}/files/SYN-LEGACY`)), 'admin: berkas');
+  await ok(getDoc(doc(admin(), gp(C1, P1, CASE_A))), 'admin: grant');
+  await ok(getDoc(doc(c1(), `crews/${C1}`)), 'crew: profil sendiri');
+  await ok(getDoc(doc(p1(), `users/${P1}`)), 'principal: akun sendiri');
+});
+test('R3-STATIC: draf aturan tidak punya jalur baca lewat sharedWith dan tidak menyimpan isi berkas di proyeksi', () => {
+  const src = readFileSync(RULES, 'utf8').split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');
+  assert.equal(/in\s+(resource\.data|get\([^)]*\)\.data)\.sharedWith/.test(src), false, 'jalur baca sharedWith');
+  const vp = src.slice(src.indexOf('function validProjFile'), src.indexOf('match /requests'));
+  assert.ok(vp.length > 100, 'validProjFile ditemukan');
+  assert.equal(/'data'/.test(vp), false, 'field data di proyeksi');
 });
