@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "firebase emulators:exec --only firestore --project demo-osc \"node --test test/rules.test.mjs\""
+    "test": "node --test --test-concurrency=1 proxy/test/download-proxy.test.mjs && firebase emulators:exec --only firestore --project demo-osc \"node --test test/rules.test.mjs\"",
+    "test:proxy": "node --test --test-concurrency=1 proxy/test/download-proxy.test.mjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.2",
