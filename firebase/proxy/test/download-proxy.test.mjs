@@ -36,25 +36,37 @@ function world() {
     decisions: {
       'DEC-2026-0101': { status: 'active', principalUid: P, crewUid: CREW, caseId: CASE, purpose: 'SYN_PURPOSE', expiresAt: T0 + 14 * DAY, fileIds: [FILE], fileVersions: { [FILE]: 2 } },
       'DEC-2026-0102': { status: 'active', principalUid: P2, crewUid: CREW, caseId: CASE2, purpose: 'SYN_PURPOSE', expiresAt: T0 + 14 * DAY, fileIds: [FILE], fileVersions: { [FILE]: 2 } },
+      // Keputusan kedua yang sah untuk case yang sama (uji perubahan scope, R2).
+      'DEC-2026-0103': { status: 'active', principalUid: P, crewUid: CREW, caseId: CASE, purpose: 'SYN_PURPOSE', expiresAt: T0 + 14 * DAY, fileIds: [FILE], fileVersions: { [FILE]: 2 } },
     },
   };
   const trace = [];
   const logs = [];
   const audits = [];
-  const calls = { repo: 0, bytesOpen: 0, verify: 0 };
+  const calls = { repo: 0, bytesOpen: 0, verify: 0, authRounds: 0 };
+  const flags = { iterClosed: false };
   let corrN = 0;
-  const hooks = { onAudit: null, auditMode: 'ok', bytesMode: 'ok', repoThrow: null, verifyThrow: false };
+  const hooks = { onAudit: null, auditMode: 'ok', outcomeMode: 'ok', bytesMode: 'ok', repoThrow: null, repoThrowOnRound: null, verifyThrow: false, onFirstChunk: null, clock: () => T0 };
   const clone = (x) => (x == null ? null : structuredClone(x));
+  const maybeThrow = (k) => {
+    if (hooks.repoThrow === k) throw new Error('backend');
+    if (k === 'user' && hooks.repoThrowOnRound === calls.authRounds) throw new Error('backend');
+  };
   const repo = {
-    async getUser(u) { calls.repo++; trace.push('repo:user'); if (hooks.repoThrow === 'user') throw new Error('backend'); return clone(docs.users[u]); },
-    async getConfig() { calls.repo++; trace.push('repo:config'); if (hooks.repoThrow === 'config') throw new Error('backend'); return clone(docs.config); },
-    async getCase(c) { calls.repo++; trace.push('repo:case'); if (hooks.repoThrow === 'case') throw new Error('backend'); return clone(docs.cases[c]); },
-    async getGrant(cr, p, c) { calls.repo++; trace.push('repo:grant'); if (hooks.repoThrow === 'grant') throw new Error('backend'); return clone(docs.grants[`${cr}/${p}/${c}`]); },
-    async getDecision(d) { calls.repo++; trace.push('repo:decision'); if (hooks.repoThrow === 'decision') throw new Error('backend'); return clone(docs.decisions[d]); },
+    async getUser(u) { calls.repo++; calls.authRounds++; trace.push('repo:user'); maybeThrow('user'); return clone(docs.users[u]); },
+    async getConfig() { calls.repo++; trace.push('repo:config'); maybeThrow('config'); return clone(docs.config); },
+    async getCase(c) { calls.repo++; trace.push('repo:case'); maybeThrow('case'); return clone(docs.cases[c]); },
+    async getGrant(cr, p, c) { calls.repo++; trace.push('repo:grant'); maybeThrow('grant'); return clone(docs.grants[`${cr}/${p}/${c}`]); },
+    async getDecision(d) { calls.repo++; trace.push('repo:decision'); maybeThrow('decision'); return clone(docs.decisions[d]); },
+  };
+  const outcomeAck = {
+    ok: async () => ({ ok: true }), false: async () => false, null: async () => null, undefined: async () => undefined,
+    'ok-false': async () => ({ ok: false }), 'malformed-ok-string': async () => ({ ok: 'true' }), 'malformed-empty': async () => ({}),
+    throw: async () => { throw new Error('sink down'); }, hang: () => new Promise(() => {}),
   };
   const deps = {
     repo,
-    clock: () => T0,
+    clock: () => hooks.clock(),
     newCorrelationId: () => `corr-${++corrN}`,
     log: (e) => logs.push(JSON.stringify(e)),
     async verifyToken(t) {
@@ -73,6 +85,7 @@ function world() {
         if (ev.type === 'delivery_intent' && hooks.auditMode === 'throw') throw new Error('sink down');
         if (ev.type === 'delivery_intent' && hooks.auditMode === 'hang') return new Promise(() => {});
         await new Promise((r) => setImmediate(r)); // ack asinkron: menangkap kirim-sebelum-ack
+        if (ev.type === 'delivery_outcome' && hooks.outcomeMode !== 'ok') { trace.push(`audit:outcome:${hooks.outcomeMode}`); return outcomeAck[hooks.outcomeMode](); }
         audits.push(structuredClone(ev));
         trace.push(`audit:${ev.type}:ack`);
         return { ok: true };
@@ -83,23 +96,44 @@ function world() {
         calls.bytesOpen++; trace.push('bytes:open');
         const mode = hooks.bytesMode;
         return (async function* () {
-          if (mode === 'fail_first') throw new Error('source');
-          yield CONTENT.subarray(0, 40);
-          if (mode === 'fail_mid') throw new Error('source mid');
-          yield CONTENT.subarray(40);
+          try {
+            if (hooks.onFirstChunk) await hooks.onFirstChunk();
+            if (mode === 'fail_first') throw new Error('source');
+            yield CONTENT.subarray(0, 40);
+            if (mode === 'fail_mid') throw new Error('source mid');
+            yield CONTENT.subarray(40);
+          } finally { flags.iterClosed = true; trace.push('bytes:closed'); }
         })();
       },
     },
   };
-  return { docs, trace, logs, audits, calls, hooks, repo, deps };
+  return { docs, trace, logs, audits, calls, hooks, flags, repo, deps };
 }
 
 function mockRes(trace, opts = {}) {
+  const listeners = {};
+  let writes = 0, pressured = false;
   const res = {
     status: null, headers: null, chunks: [], ended: false, destroyed: false, headersSent: false,
+    once(ev, fn) { (listeners[ev] ||= []).push(fn); },
+    off(ev, fn) { listeners[ev] = (listeners[ev] || []).filter((x) => x !== fn); },
+    emit(ev) { const ls = listeners[ev] || []; listeners[ev] = []; ls.forEach((fn) => fn()); },
     writeHead(s, h) { this.status = s; this.headers = h; this.headersSent = true; trace.push(`res:head:${s}`); },
-    write(c) { this.chunks.push(Buffer.from(c)); trace.push('res:byte'); if (opts.disconnectAfterFirst) this.destroyed = true; return true; },
-    end() { this.ended = true; trace.push('res:end'); },
+    write(c) {
+      if (opts.writeThrows) throw new Error('EPIPE');
+      writes++;
+      this.chunks.push(Buffer.from(c)); trace.push('res:byte');
+      if (opts.disconnect === 'afterFirst' && writes === 1) this.destroyed = true;
+      if (opts.disconnect === 'afterLast' && writes === 2) this.destroyed = true;
+      if (opts.backpressure && !pressured) {
+        pressured = true; trace.push('res:backpressure');
+        if (opts.backpressure === 'drain') setImmediate(() => this.emit('drain'));
+        if (opts.backpressure === 'close') setImmediate(() => { this.destroyed = true; this.emit('close'); });
+        return false;
+      }
+      return true;
+    },
+    end() { if (opts.endThrows) throw new Error('end failed'); this.ended = true; trace.push('res:end'); },
     destroy() { this.destroyed = true; trace.push('res:destroy'); },
   };
   return res;
@@ -109,9 +143,12 @@ const req = (o = {}) => ({ method: 'GET', url: URL_OK, headers: { Authorization:
 
 async function run(factory, w, r = req(), resOpts, opts) {
   const res = mockRes(w.trace, resOpts);
+  if (resOpts?.disconnect === 'beforeFirst') w.hooks.onFirstChunk = async () => { res.destroyed = true; };
   await factory(w.deps, opts)(r, res);
   return res;
 }
+const outcomeOf = (w) => w.audits.find((a) => a.type === 'delivery_outcome');
+const logEvents = (w) => w.logs.map((l) => JSON.parse(l).event);
 
 // ---------- matriks ----------
 const matrix = [];
@@ -129,16 +166,16 @@ const CASES = {
     const iAck = w.trace.indexOf('audit:delivery_intent:ack'), iByte = w.trace.indexOf('res:byte');
     const ok = res.status === 200 && body(res).equals(CONTENT) && iAck >= 0 && iByte > iAck
       && res.headers['Cache-Control'] === 'no-store' && res.headers['X-Content-Type-Options'] === 'nosniff'
-      && /^attachment;/.test(res.headers['Content-Disposition']) && w.calls.repo === 10
-      && w.audits.some((a) => a.type === 'delivery_outcome' && a.outcome === 'delivered' && a.bytes === CONTENT.length);
+      && /^attachment;/.test(res.headers['Content-Disposition']) && res.headers['Accept-Ranges'] === 'none' && w.calls.repo === 15
+      && w.audits.some((a) => a.type === 'delivery_outcome' && a.outcome === 'server_completed' && a.bytesHandedToTransport === CONTENT.length && a.serverCompleted === true && a.clientReceipt === 'unconfirmed');
     rec('P01', 'authorized', 'ALLOW+audit-before-byte', ok ? 'ALLOW+audit-before-byte' : `FAIL status=${res.status}`, { bytes: body(res).length, trace: w.trace.join('>') });
     assert.ok(ok, `P01 trace ${w.trace.join('>')}`);
   },
   async P02(f) {
     for (const [v, hdr] of [['missing', {}], ['invalid', { Authorization: 'Bearer syn-token-bogus' }], ['expired', { Authorization: 'Bearer syn-token-expired' }], ['not-bearer', { Authorization: TOKEN_A }]]) {
       const w = world(); const res = await run(f, w, req({ headers: hdr }));
-      const ok = res.status === 401 && body(res).length === 0 && w.calls.bytesOpen === 0 && w.calls.repo === 0;
-      rec('P02', v, 'DENY 401, 0 byte, no source', ok ? 'DENY 401, 0 byte, no source' : `status=${res.status} open=${w.calls.bytesOpen}`, { bytes: body(res).length });
+      const ok = res.status === 401 && res.headers['WWW-Authenticate'] === 'Bearer' && body(res).length === 0 && w.calls.bytesOpen === 0 && w.calls.repo === 0;
+      rec('P02', v, 'DENY 401 + WWW-Authenticate: Bearer, 0 byte, no source', ok ? 'DENY 401 + WWW-Authenticate: Bearer, 0 byte, no source' : `status=${res.status} open=${w.calls.bytesOpen}`, { bytes: body(res).length });
       assert.ok(ok, `P02/${v}`);
     }
   },
@@ -243,7 +280,7 @@ const CASES = {
     w.hooks.onAudit = async (ev) => { if (ev.type === 'delivery_intent') { w.docs.grants[`${CREW}/${P}/${CASE}`].status = 'revoked'; w.trace.push('race:revoked'); } };
     const res = await run(f, w);
     const ok = denied(res) && res.status === 403 && w.calls.bytesOpen === 0
-      && w.audits.some((a) => a.type === 'delivery_outcome' && a.outcome === 'denied_at_revalidation' && a.bytes === 0);
+      && w.audits.some((a) => a.type === 'delivery_outcome' && a.outcome === 'denied_at_revalidation' && a.bytesHandedToTransport === 0);
     rec('P09', 'revoke-between-check-and-ack', 'DENY at revalidation, outcome recorded', ok ? 'DENY at revalidation, outcome recorded' : `status=${res.status}`, { bytes: body(res).length, trace: w.trace.join('>') });
     assert.ok(ok, `P09 trace ${w.trace.join('>')}`);
   },
@@ -253,35 +290,41 @@ const CASES = {
     const b = mockRes(w.trace); await handle(req(), b);
     const intents = w.audits.filter((x) => x.type === 'delivery_intent');
     const ok = a.status === 200 && b.status === 200 && intents.length === 2 && intents[0].corr !== intents[1].corr
-      && w.calls.repo === 20 && w.calls.bytesOpen === 2 && w.calls.verify === 2 && !('ETag' in a.headers) && !('Last-Modified' in a.headers);
-    rec('P10', 'repeat-request', '2 audits, 20 live lookups, no cache', ok ? '2 audits, 20 live lookups, no cache' : `audits=${intents.length} repo=${w.calls.repo}`, { bytes: body(b).length });
+      && w.calls.repo === 30 && w.calls.bytesOpen === 2 && w.calls.verify === 2 && !('ETag' in a.headers) && !('Last-Modified' in a.headers);
+    rec('P10', 'repeat-request', '2 audits, 30 live lookups (3x5 per request), no cache', ok ? '2 audits, 30 live lookups (3x5 per request), no cache' : `audits=${intents.length} repo=${w.calls.repo}`, { bytes: body(b).length });
     assert.ok(ok, 'P10');
   },
   async P11(f) {
+    // R3: status tepat per stimulus. Metode lain = 405 + Allow: GET. Range/kondisional = 403 (kebijakan OSC).
+    const H = (extra) => ({ headers: { Authorization: `Bearer ${TOKEN_A}`, ...extra } });
     const vs = {
-      HEAD: req({ method: 'HEAD' }), POST: req({ method: 'POST' }), OPTIONS: req({ method: 'OPTIONS' }),
-      Range: req({ headers: { Authorization: `Bearer ${TOKEN_A}`, Range: 'bytes=0-9' } }),
-      'If-None-Match': req({ headers: { Authorization: `Bearer ${TOKEN_A}`, 'If-None-Match': '"x"' } }),
-      'If-Modified-Since': req({ headers: { Authorization: `Bearer ${TOKEN_A}`, 'If-Modified-Since': 'Tue, 08 Dec 2026 00:00:00 GMT' } }),
-      'If-Range': req({ headers: { Authorization: `Bearer ${TOKEN_A}`, 'If-Range': '"x"' } }),
+      HEAD: [req({ method: 'HEAD' }), 405], POST: [req({ method: 'POST' }), 405], OPTIONS: [req({ method: 'OPTIONS' }), 405], PUT: [req({ method: 'PUT' }), 405],
+      Range: [req(H({ Range: 'bytes=0-9' })), 403],
+      'If-None-Match': [req(H({ 'If-None-Match': '"x"' })), 403],
+      'If-Modified-Since': [req(H({ 'If-Modified-Since': 'Tue, 08 Dec 2026 00:00:00 GMT' })), 403],
+      'If-Range': [req(H({ 'If-Range': '"x"' })), 403],
+      'If-Match': [req(H({ 'If-Match': '"x"' })), 403],
+      'If-Unmodified-Since': [req(H({ 'If-Unmodified-Since': 'Tue, 08 Dec 2026 00:00:00 GMT' })), 403],
     };
-    for (const [v, r] of Object.entries(vs)) {
+    for (const [v, [r, want]] of Object.entries(vs)) {
       const w = world(); const res = await run(f, w, r);
-      const ok = [405, 416].includes(res.status) && body(res).length === 0 && w.calls.bytesOpen === 0 && res.status !== 206 && res.status !== 304;
-      rec('P11', v, 'DENY 405/416, no 206/304', ok ? 'DENY 405/416, no 206/304' : `status=${res.status}`, { bytes: body(res).length });
-      assert.ok(ok, `P11/${v}`);
+      const allowOk = want === 405 ? res.headers.Allow === 'GET' : !('Allow' in res.headers);
+      const ok = res.status === want && allowOk && body(res).length === 0 && w.calls.bytesOpen === 0 && w.calls.repo === 0;
+      const exp = want === 405 ? '405 + Allow: GET, 0 byte' : '403 (policy), 0 byte';
+      rec('P11', v, exp, ok ? exp : `status=${res.status}`, { bytes: body(res).length });
+      assert.ok(ok, `P11/${v} status=${res.status}`);
     }
   },
   async P12(f) {
     const vs = {
-      'source-fails-before-first-byte': ['fail_first', {}, (res, w) => res.status === 503 && body(res).length === 0 && w.audits.some((a) => a.outcome === 'source_failed' && a.bytes === 0)],
-      'source-fails-mid-stream': ['fail_mid', {}, (res, w) => res.destroyed && !res.ended && w.audits.some((a) => a.outcome === 'source_failed_partial' && a.bytes === 40) && !w.audits.some((a) => a.outcome === 'delivered')],
-      'client-disconnect': ['ok', { disconnectAfterFirst: true }, (res, w) => !res.ended && w.audits.some((a) => a.outcome === 'client_disconnected' && a.bytes === 40) && !w.audits.some((a) => a.outcome === 'delivered')],
+      'source-fails-before-first-byte': ['fail_first', {}, (res, w) => res.status === 503 && body(res).length === 0 && outcomeOf(w)?.outcome === 'source_failed' && outcomeOf(w).bytesHandedToTransport === 0],
+      'source-fails-mid-stream': ['fail_mid', {}, (res, w) => res.destroyed && !res.ended && outcomeOf(w)?.outcome === 'source_failed_partial' && outcomeOf(w).bytesHandedToTransport === 40],
+      'client-disconnect': ['ok', { disconnect: 'afterFirst' }, (res, w) => !res.ended && outcomeOf(w)?.outcome === 'client_disconnected' && outcomeOf(w).bytesHandedToTransport === 40],
     };
     for (const [v, [mode, ro, check]] of Object.entries(vs)) {
       const w = world(); w.hooks.bytesMode = mode; const res = await run(f, w, req(), ro);
-      const ok = check(res, w) && w.audits.some((a) => a.type === 'delivery_intent');
-      rec('P12', v, 'outcome recorded separately, never "delivered"', ok ? 'outcome recorded separately, never "delivered"' : `status=${res.status}`, { bytes: body(res).length, trace: w.trace.join('>') });
+      const ok = check(res, w) && w.audits.some((a) => a.type === 'delivery_intent') && !w.audits.some((a) => a.outcome === 'server_completed') && w.flags.iterClosed;
+      rec('P12', v, 'outcome recorded separately, never "server_completed"', ok ? 'outcome recorded separately, never "server_completed"' : `status=${res.status}`, { bytes: body(res).length, trace: w.trace.join('>') });
       assert.ok(ok, `P12/${v} trace ${w.trace.join('>')}`);
     }
   },
@@ -290,7 +333,7 @@ const CASES = {
     const resps = [];
     for (const r of [req(), req({ headers: { Authorization: 'Bearer syn-token-bogus' } }), req({ url: `/v1/cases/${CASE2}/files/${FILE}/versions/2` })]) { const x = mockRes(w.trace); await handle(r, x); resps.push(x); }
     const hay = [...w.logs, ...resps.map((x) => JSON.stringify(x.headers))].join('\n');
-    const forbidden = [TOKEN_A, 'syn-token-bogus', EMAIL_A, CONTENT.toString().slice(0, 20), `crews/${CREW}`, 'Bearer', 'signed', 'http://', 'https://', 'Location', 'public', 'max-age'];
+    const forbidden = [TOKEN_A, 'syn-token', EMAIL_A, CONTENT.toString().slice(0, 20), `crews/${CREW}`, 'Bearer syn', 'signed', 'http://', 'https://', 'Location', 'public', 'max-age'];
     const leaks = forbidden.filter((s) => hay.includes(s));
     const logKeysOk = w.logs.every((l) => Object.keys(JSON.parse(l)).every((k) => ['corr', 'event', 'code', 'bytes'].includes(k)));
     const ok = leaks.length === 0 && logKeysOk && w.logs.length === 3;
@@ -306,6 +349,132 @@ const CASES = {
     rec('P14', 'config-kill-switch same token', 'ALLOW then DENY', ok ? 'ALLOW then DENY' : `${a.status}->${b.status}`, { bytes: body(b).length, note: 'Baca rules langsung saat kill switch: R3-ROLLBACK di PR #28 (bukan suite ini)' });
     assert.ok(ok, 'P14');
   },
+  // ---------- R1: outcome tercatat hanya bila ack.ok === true ----------
+  async R1(f) {
+    const paths = {
+      'server_completed': { setup: () => {}, status: 200, bytes: CONTENT.length },
+      'denied_at_revalidation': { setup: (w) => { w.hooks.onAudit = async (ev) => { if (ev.type === 'delivery_intent') w.docs.grants[`${CREW}/${P}/${CASE}`].status = 'revoked'; }; }, status: 403, bytes: 0 },
+      'source_failed': { setup: (w) => { w.hooks.bytesMode = 'fail_first'; }, status: 503, bytes: 0 },
+      'denied_at_final_check': { setup: (w) => { w.hooks.onFirstChunk = async () => { w.docs.decisions['DEC-2026-0101'].status = 'revoked'; }; }, status: 403, bytes: 0 },
+    };
+    for (const mode of ['false', 'null', 'undefined', 'ok-false', 'malformed-ok-string', 'malformed-empty', 'throw', 'hang']) {
+      for (const [path, p] of Object.entries(paths)) {
+        const w = world(); p.setup(w); w.hooks.outcomeMode = mode;
+        const res = await run(f, w, req(), undefined, { auditTimeoutMs: 50 });
+        const ev = logEvents(w);
+        const ok = res.status === p.status && body(res).length === p.bytes && w.calls.bytesOpen <= 1
+          && ev.includes('outcome_unrecorded') && !ev.includes('outcome_recorded') && !w.audits.some((a) => a.type === 'delivery_outcome');
+        const exp = `${p.status}, ${p.bytes} byte, outcome_unrecorded, no resend`;
+        rec('R1', `${path} / ack=${mode}`, exp, ok ? exp : `status=${res.status} bytes=${body(res).length} log=${ev.join(',')}`, { bytes: body(res).length });
+        assert.ok(ok, `R1/${path}/${mode} log=${ev.join(',')} trace=${w.trace.join('>')}`);
+      }
+    }
+    // Kontrol positif: ack {ok:true} -> outcome_recorded.
+    const w = world(); await run(f, w);
+    const ok = logEvents(w).includes('outcome_recorded') && !logEvents(w).includes('outcome_unrecorded');
+    rec('R1', 'server_completed / ack={ok:true}', 'outcome_recorded', ok ? 'outcome_recorded' : logEvents(w).join(',')); assert.ok(ok, 'R1/positive');
+  },
+  // ---------- R2: validasi final setelah potongan pertama, sebelum writeHead ----------
+  async R2(f) {
+    const mut = {
+      'grant-revoked': (d) => { d.grants[`${CREW}/${P}/${CASE}`].status = 'revoked'; },
+      'decision-revoked': (d) => { d.decisions['DEC-2026-0101'].status = 'revoked'; },
+      'account-inactive': (d) => { d.users[P].approved = false; },
+      'case-closed': (d) => { d.cases[CASE].status = 'closed'; },
+      'config-kill-switch': (d) => { d.config.approved = false; },
+      'scope-changed-decisionRef': (d) => { d.grants[`${CREW}/${P}/${CASE}`].decisionRef = 'DEC-2026-0103'; },
+    };
+    for (const [v, m] of Object.entries(mut)) {
+      const w = world(); w.hooks.onFirstChunk = async () => { m(w.docs); w.trace.push('race:mutated-during-first-chunk'); };
+      const res = await run(f, w);
+      const o = outcomeOf(w);
+      const ok = res.status === 403 && body(res).length === 0 && !w.trace.includes('res:head:200') && !w.trace.includes('res:byte')
+        && o?.outcome === 'denied_at_final_check' && o.bytesHandedToTransport === 0 && w.flags.iterClosed && w.calls.authRounds === 3;
+      rec('R2', v, '403, 0 byte, no 200, denied_at_final_check, iterator closed', ok ? '403, 0 byte, no 200, denied_at_final_check, iterator closed' : `status=${res.status} outcome=${o?.outcome}`, { bytes: body(res).length, trace: w.trace.join('>') });
+      assert.ok(ok, `R2/${v} trace ${w.trace.join('>')}`);
+    }
+  },
+  // ---------- R4: streaming outcome ----------
+  async R4(f) {
+    const vs = {
+      'disconnect-before-first-byte': [{ disconnect: 'beforeFirst' }, {}, (res, o) => res.status === null && body(res).length === 0 && o.outcome === 'client_disconnected_before_first_byte' && o.bytesHandedToTransport === 0],
+      'disconnect-during-stream': [{ disconnect: 'afterFirst' }, {}, (res, o) => !res.ended && o.outcome === 'client_disconnected' && o.bytesHandedToTransport === 40],
+      'disconnect-after-last-chunk': [{ disconnect: 'afterLast' }, {}, (res, o) => !res.ended && o.outcome === 'client_disconnected' && o.bytesHandedToTransport === CONTENT.length && o.serverCompleted === false],
+      'write-throws': [{ writeThrows: true }, {}, (res, o) => !res.ended && o.outcome === 'transport_write_failed' && o.bytesHandedToTransport === 0],
+      'end-throws': [{ endThrows: true }, {}, (res, o) => !res.ended && o.outcome === 'transport_end_failed' && o.bytesHandedToTransport === CONTENT.length && o.serverCompleted === false],
+      'backpressure-drain': [{ backpressure: 'drain' }, {}, (res, o) => res.ended && body(res).equals(CONTENT) && o.outcome === 'server_completed' && o.serverCompleted === true],
+      'backpressure-close': [{ backpressure: 'close' }, {}, (res, o) => !res.ended && o.outcome === 'client_disconnected' && o.bytesHandedToTransport === 40],
+      'backpressure-stall-timeout': [{ backpressure: 'never' }, { drainTimeoutMs: 30 }, (res, o) => !res.ended && o.outcome === 'transport_stalled' && o.bytesHandedToTransport === 40],
+    };
+    for (const [v, [ro, opts, check]] of Object.entries(vs)) {
+      const w = world(); const res = await run(f, w, req(), ro, opts);
+      const o = outcomeOf(w) || {};
+      const ok = check(res, o) && o.clientReceipt === 'unconfirmed' && w.flags.iterClosed && w.calls.bytesOpen === 1;
+      rec('R4', v, 'outcome tepat, clientReceipt=unconfirmed, iterator closed', ok ? 'outcome tepat, clientReceipt=unconfirmed, iterator closed' : `outcome=${o.outcome} bytes=${o.bytesHandedToTransport}`, { bytes: o.bytesHandedToTransport, trace: w.trace.join('>') });
+      assert.ok(ok, `R4/${v} outcome=${o.outcome} trace ${w.trace.join('>')}`);
+    }
+  },
+  // ---------- R5: fail closed, tipe dependensi, waktu ----------
+  async R5(f) {
+    const deny = (res, w) => res.status !== 200 && body(res).length === 0 && w.calls.bytesOpen === 0 && !w.trace.includes('res:head:200');
+    // (a) tujuh dependensi hilang + tipe salah.
+    const depMut = {
+      'missing-newCorrelationId': (d) => { delete d.newCorrelationId; }, 'missing-log': (d) => { delete d.log; },
+      'missing-clock': (d) => { delete d.clock; }, 'missing-verifyToken': (d) => { delete d.verifyToken; }, 'missing-repo': (d) => { delete d.repo; },
+      'missing-audit': (d) => { delete d.audit; }, 'missing-bytes': (d) => { delete d.bytes; },
+      'type-clock-string': (d) => { d.clock = 'T0'; }, 'type-verifyToken-object': (d) => { d.verifyToken = {}; },
+      'type-repo-getGrant-string': (d) => { d.repo = { ...d.repo, getGrant: 'x' }; }, 'type-audit-record-number': (d) => { d.audit = { record: 1 }; },
+      'type-bytes-open-null': (d) => { d.bytes = { open: null }; }, 'type-newCorrelationId-number': (d) => { d.newCorrelationId = 5; },
+      'type-log-string': (d) => { d.log = 'x'; },
+    };
+    for (const [v, m] of Object.entries(depMut)) {
+      const w = world(); m(w.deps); const res = await run(f, w);
+      const ok = res.status === 503 && deny(res, w) && w.calls.repo === 0;
+      rec('R5', v, 'DENY 503, 0 byte', ok ? 'DENY 503, 0 byte' : `status=${res.status}`, { bytes: body(res).length }); assert.ok(ok, `R5/${v}`);
+    }
+    // (b) jam rusak.
+    for (const [v, c] of Object.entries({ 'clock-NaN': () => NaN, 'clock-string': () => 'now', 'clock-throws': () => { throw new Error('clock'); } })) {
+      const w = world(); w.hooks.clock = c; const res = await run(f, w);
+      const ok = res.status === 503 && deny(res, w);
+      rec('R5', v, 'DENY 503, 0 byte', ok ? 'DENY 503, 0 byte' : `status=${res.status}`, { bytes: body(res).length }); assert.ok(ok, `R5/${v}`);
+    }
+    // (c) kegagalan repositori pada validasi ulang (#2) dan validasi final (#3).
+    for (const [v, round, outcome, opened] of [['repo-throws-at-revalidation', 2, 'denied_at_revalidation', 0], ['repo-throws-at-final-check', 3, 'denied_at_final_check', 1]]) {
+      const w = world(); w.hooks.repoThrowOnRound = round; const res = await run(f, w);
+      const o = outcomeOf(w);
+      const ok = res.status === 503 && body(res).length === 0 && !w.trace.includes('res:head:200') && o?.outcome === outcome && w.calls.bytesOpen === opened && (opened === 0 || w.flags.iterClosed);
+      rec('R5', v, `DENY 503, 0 byte, ${outcome}`, ok ? `DENY 503, 0 byte, ${outcome}` : `status=${res.status} outcome=${o?.outcome}`, { bytes: body(res).length }); assert.ok(ok, `R5/${v} trace ${w.trace.join('>')}`);
+    }
+    // (d) kedaluwarsa selama operasi asinkron.
+    {
+      const w = world(); let late = false; w.hooks.clock = () => (late ? T0 + 13 * DAY + 1 : T0);
+      w.hooks.onAudit = async (ev) => { if (ev.type === 'delivery_intent') late = true; };
+      const res = await run(f, w); const o = outcomeOf(w);
+      const ok = res.status === 403 && deny(res, w) && o?.outcome === 'denied_at_revalidation';
+      rec('R5', 'grant-expires-during-intent-ack', 'DENY 403 at revalidation', ok ? 'DENY 403 at revalidation' : `status=${res.status}`, { bytes: body(res).length }); assert.ok(ok, 'R5/expiry-ack');
+    }
+    {
+      const w = world(); let late = false; w.hooks.clock = () => (late ? T0 + 13 * DAY + 1 : T0);
+      w.hooks.onFirstChunk = async () => { late = true; };
+      const res = await run(f, w); const o = outcomeOf(w);
+      const ok = res.status === 403 && body(res).length === 0 && !w.trace.includes('res:head:200') && o?.outcome === 'denied_at_final_check' && w.flags.iterClosed;
+      rec('R5', 'grant-expires-during-first-chunk', 'DENY 403 at final check', ok ? 'DENY 403 at final check' : `status=${res.status}`, { bytes: body(res).length }); assert.ok(ok, 'R5/expiry-chunk');
+    }
+    // (e) konsistensi cap waktu.
+    const tsMut = {
+      'issuedAt-in-future': (d) => { d.grants[`${CREW}/${P}/${CASE}`].issuedAt = T0 + 60e3; },
+      'issuedAt-NaN': (d) => { d.grants[`${CREW}/${P}/${CASE}`].issuedAt = NaN; },
+      'issuedAt-string': (d) => { d.grants[`${CREW}/${P}/${CASE}`].issuedAt = '2026-12-08'; },
+      'expiresAt-before-issuedAt': (d) => { const g = d.grants[`${CREW}/${P}/${CASE}`]; g.issuedAt = T0 - DAY; g.expiresAt = T0 - 2 * DAY; },
+      'decision-expiresAt-missing': (d) => { delete d.decisions['DEC-2026-0101'].expiresAt; },
+      'needEndsAt-invalid': (d) => { d.cases[CASE].needEndsAt = 'soon'; },
+    };
+    for (const [v, m] of Object.entries(tsMut)) {
+      const w = world(); m(w.docs); const res = await run(f, w);
+      const ok = res.status === 403 && deny(res, w) && w.audits.length === 0;
+      rec('R5', v, 'DENY 403, 0 byte, no audit', ok ? 'DENY 403, 0 byte, no audit' : `status=${res.status}`, { bytes: body(res).length }); assert.ok(ok, `R5/${v}`);
+    }
+  },
 };
 
 for (const [id, fn] of Object.entries(CASES)) test(id, () => fn(realFactory));
@@ -320,8 +489,10 @@ const cachedRepo = (r) => { const memo = new Map(); const out = {}; for (const k
 
 const NEGATIVE = [
   ['NC1 audit-before-send dipatahkan (audit tidak ditunggu)', () => mutantFactory('await auditGate(intent);', 'auditGate(intent).catch(() => {});'), ['P01', 'P07']],
-  ['NC2 validasi ulang dihapus', () => mutantFactory('scope2 = await authorize(deps.repo, { uid, caseId, fileId, version: ver, now: deps.clock() });', 'scope2 = scope;'), ['P09']],
+  ['NC2 validasi ulang dihapus', () => mutantFactory('scope2 = await authz();', 'scope2 = scope;'), ['P09']],
   ['NC3 lookup hidup dipatahkan (repo di-cache)', async () => realFactory, ['P04'], cachedRepo],
+  ['NC4 ACK outcome diabaikan (selalu dianggap tercatat)', () => mutantFactory('recorded = !!ack && ack.ok === true;', 'recorded = true;'), ['R1']],
+  ['NC5 validasi final setelah potongan pertama dihapus', () => mutantFactory('const scope3 = await authz();', 'const scope3 = intent;'), ['R2']],
 ];
 for (const [name, mk, ids, wrap] of NEGATIVE) {
   test(name, async () => {

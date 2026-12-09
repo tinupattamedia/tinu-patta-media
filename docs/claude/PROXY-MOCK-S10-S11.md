@@ -5,37 +5,44 @@ Status: **PRODUCTION HOLD — mock lokal saja.** Tidak ada deploy, Console, bill
 | Berkas | Isi |
 |---|---|
 | `firebase/proxy/download-proxy.mjs` | Handler proxy (GET saja) dengan dependensi tersuntik: `clock`, `verifyToken`, `repo` (5 dokumen), `audit`, `bytes`, `newCorrelationId`, `log` |
-| `firebase/proxy/test/download-proxy.test.mjs` | Uji P01–P14 (57 baris matriks termasuk varian) + 3 kontrol negatif (mutan). Identitas `SYN-*`, byte fixture inert |
+| `firebase/proxy/test/download-proxy.test.mjs` | Uji P01–P14 + R1/R2/R4/R5 (revisi review ChatGPT 7542855582) + 5 kontrol negatif (mutan). Jumlah baris matriks dihitung otomatis di job summary CI. Identitas `SYN-*`, byte fixture inert |
 | `firebase/package.json` | `npm test` menjalankan suite proxy dulu, lalu suite rules emulator yang sudah ada. `npm run test:proxy` untuk proxy saja |
 
-## Alur per permintaan
+## Alur per permintaan (revisi R1–R7, 10 Des 2026)
 
-1. Dependensi lengkap? Tidak → 503, nol byte (P05).
-2. Metode `GET` saja; `Range`/`If-*` ditolak 416, metode lain 405 (P11). Tidak pernah 206/304.
+1. Tujuh dependensi wajib ada **dan bertipe benar** (`clock`, `verifyToken`, `newCorrelationId`, `log` = fungsi; `repo` = 5 fungsi; `audit.record`; `bytes.open`). Tidak → 503, nol byte (P05, R5). Jam yang menghasilkan nilai bukan angka hingga atau melempar → 503.
+2. Metode selain `GET` → **405 + `Allow: GET`**. `Range` dan seluruh header kondisional (`If-Range`, `If-Match`, `If-None-Match`, `If-Modified-Since`, `If-Unmodified-Since`) → **403** berdasarkan kebijakan OSC (bukan 416). Tidak pernah 206/304 (P11, R3).
 3. Jalur ketat `/v1/cases/{uuid-v4}/files/{fileId}/versions/{n}`; query, `%`, `..`, `\` ditolak (P08).
-4. Token Bearer diverifikasi; identitas **hanya** dari token, header `X-Uid`/`X-Role` diabaikan (P02, P08).
-5. Otorisasi hidup 5 dokumen (users, config, case, grant, keputusan) + `fileId ∈ fileIds` + versi cocok. Tanpa fallback `sharedWith` (P03–P06, P14).
-6. Audit `delivery_intent` harus di-ack (`{ok:true}`) dalam batas waktu; tolak/timeout/exception = 503, nol byte, tanpa redirect (P01, P07).
-7. **Batas pencabutan:** otorisasi divalidasi ulang setelah ack, sebelum byte pertama. Dicabut → 403, outcome `denied_at_revalidation` (P09).
-8. Lokasi byte diturunkan server dari `(crewUid dari case, caseId, fileId, versi)` (P08).
-9. Potongan pertama diambil sebelum header dikirim; gagal → 503, outcome `source_failed`. Header 200: `no-store`, `nosniff`, `attachment`, CSP `sandbox`, `X-Correlation-Id` (P01).
-10. Outcome dicatat terpisah: `delivered` / `source_failed_partial` / `client_disconnected` dengan jumlah byte. Intent tidak pernah dianggap terkirim (P12).
-11. Log operasional hanya `{corr, event, code, bytes}` (P13). Respons tolak seragam 403 untuk case milik orang lain dan case tidak ada (P03).
-12. Tidak ada cache otorisasi/konten; setiap unduhan = audit baru + 10 lookup (2×5) (P10).
+4. Token Bearer diverifikasi; identitas **hanya** dari token. Gagal → **401 + `WWW-Authenticate: Bearer`** (P02, R3).
+5. **Validasi #1**: otorisasi hidup 5 dokumen + `fileId ∈ fileIds` + versi cocok. Tanpa fallback `sharedWith`. Cap waktu wajib angka hingga; `issuedAt` di masa depan ditolak; `issuedAt < expiresAt ≤ needEndsAt` dan `≤ decision.expiresAt` (P03–P06, R5).
+6. Audit `delivery_intent` harus di-ack `{ok:true}` dalam batas waktu; selain itu 503, nol byte (P01, P07).
+7. **Validasi #2** setelah ack intent, sebelum membuka sumber byte. Scope wajib identik dengan intent. Gagal → outcome `denied_at_revalidation` (P09).
+8. Lokasi byte diturunkan server dari scope (P08). Potongan pertama disiapkan; gagal → 503, outcome `source_failed`, iterator ditutup.
+9. **Validasi #3 (final, R2)** setelah potongan pertama siap, sebelum `writeHead` dan byte pertama. Scope final wajib identik dengan audit intent **dan** referensi sumber byte. Gagal/berubah → 403, nol byte, tidak ada 200, outcome `denied_at_final_check`, iterator ditutup.
+10. Klien sudah putus sebelum byte pertama → tanpa header/byte, outcome `client_disconnected_before_first_byte` (R4).
+11. Header 200: `no-store`, `nosniff`, `attachment`, CSP `sandbox`, **`Accept-Ranges: none`**, `X-Correlation-Id`.
+12. Streaming menghormati backpressure (`write()` false → tunggu `drain`; `close` → putus; batas waktu → `transport_stalled`). Kegagalan `write`/`end` → `transport_write_failed`/`transport_end_failed`. Iterator selalu ditutup pada jalur tidak selesai (R4).
+13. Outcome mencatat tiga hal terpisah: `bytesHandedToTransport` (byte diserahkan ke transport), `serverCompleted` (`res.end()` berhasil), dan `clientReceipt: 'unconfirmed'`. **Proxy tidak pernah mengklaim penerimaan klien**; outcome sukses bernama `server_completed`, bukan `delivered` (R4).
+14. **Outcome tercatat hanya bila ack `ok === true`** (R1). `false`/`null`/`undefined`/ACK rusak/exception/timeout = `outcome_unrecorded` di log operasional, pada semua jalur (`server_completed`, `denied_at_revalidation`, `source_failed`, `denied_at_final_check`, putus/gagal transport). Kegagalan pencatatan outcome **tidak** memicu pengiriman ulang dan tidak mengubah status respons.
+15. Log operasional hanya `{corr, event, code, bytes}` (P13). Tolak seragam 403 untuk case milik orang lain dan case tidak ada (P03).
+16. Tanpa cache: setiap unduhan = audit intent baru + **15 lookup (3×5)** (P01, P10).
 
 ## Kontrol negatif
 
 | ID | Mutasi | Uji yang wajib gagal |
 |---|---|---|
 | NC1 | `await auditGate(...)` diganti fire-and-forget | P01 (urutan ack→byte), P07 |
-| NC2 | Validasi ulang dihapus (`scope2 = scope`) | P09 |
+| NC2 | Validasi #2 dihapus (`scope2 = scope`) | P09 |
 | NC3 | Repositori dibungkus cache (lookup tidak hidup) | P04 |
+| NC4 | ACK outcome diabaikan (`recorded = true`) | R1 |
+| NC5 | Validasi final #3 dihapus (`scope3 = intent`) | R2 |
 
-Mutan dibuat dari teks sumber saat uji berjalan; kode produksi tidak punya flag "unsafe".
+Mutan dibuat dari teks sumber saat uji berjalan; kode produksi tidak punya flag "unsafe". Setiap mutan wajib membuat uji terkait **gagal pada assertion keamanan** (bukan error setup: titik mutasi diverifikasi ada sebelum impor).
 
 ## Batasan yang tetap berlaku
 
-- **Race sisa (P09/S12):** pencabutan setelah validasi ulang tetapi selama streaming tidak menghentikan respons yang sedang berjalan. Salinan yang sudah terunduh tidak bisa ditarik. Ini perlu safeguard kontrak/operasional, bukan janji teknis.
+- **Race sisa (P09/R2/S12) — dinyatakan eksplisit:** validasi final memperkecil jendela hingga antara selesainya validasi #3 dan `writeHead`, tetapi **tidak** membuat pencabutan atomik. Pencabutan yang terjadi setelah validasi #3 (termasuk selama streaming) tidak menghentikan respons yang sedang berjalan. Salinan yang sudah diterima klien **tidak bisa ditarik kembali**. Ini perlu safeguard kontrak/operasional, bukan janji teknis.
+- **Penerimaan klien tidak dapat dibuktikan** dari sisi server: `res.end()` hanya berarti server menyelesaikan respons. Mock juga tidak membuktikan perilaku buffer TCP/CDN nyata.
 - **P14 sisi rules** (baca langsung saat kill switch) dibuktikan di R3-ROLLBACK PR #28, bukan di suite ini. Regresi admin/crew juga di suite rules.
 - Mock tidak membuktikan perilaku Cloud Functions/Cloud Run nyata (timeout platform, retry, IAM service account, header yang ditambah CDN). Itu gerbang uji berikutnya setelah keputusan Direktur soal anggaran Blaze.
 - S12, S14, S16/S30/S44, dan UI/migrasi `sharedWith` tetap terbuka.

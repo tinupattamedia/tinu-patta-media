@@ -30,6 +30,21 @@ export const DENY_HEADERS = Object.freeze({
 export const REQUIRED_DEPS = ['clock', 'verifyToken', 'repo', 'audit', 'bytes', 'newCorrelationId', 'log'];
 const REQUIRED_REPO = ['getUser', 'getConfig', 'getCase', 'getGrant', 'getDecision'];
 
+// R5: tujuh dependensi diperiksa keberadaan DAN tipenya. Salah tipe = gagal tertutup.
+export function depsValid(deps) {
+  if (!deps || typeof deps !== 'object') return false;
+  for (const k of ['clock', 'verifyToken', 'newCorrelationId', 'log']) if (typeof deps[k] !== 'function') return false;
+  if (!deps.repo || typeof deps.repo !== 'object') return false;
+  for (const k of REQUIRED_REPO) if (typeof deps.repo[k] !== 'function') return false;
+  if (!deps.audit || typeof deps.audit.record !== 'function') return false;
+  if (!deps.bytes || typeof deps.bytes.open !== 'function') return false;
+  return true;
+}
+
+// Identitas scope yang harus identik antara audit intent, validasi ulang, validasi final, dan sumber byte.
+const SCOPE_KEYS = ['crewUid', 'caseId', 'fileId', 'version', 'decisionRef'];
+export const sameScope = (a, b) => !!a && !!b && SCOPE_KEYS.every((k) => a[k] === b[k]);
+
 class Deny extends Error {
   constructor(status, code) { super(code); this.status = status; this.code = code; }
 }
@@ -62,7 +77,11 @@ export async function authorize(repo, { uid, caseId, fileId, version, now }) {
   if (!kase || kase.status !== 'open' || kase.principalUid !== uid || !(now < ms(kase.needEndsAt))) deny('case');
   const grant = await repo.getGrant(kase.crewUid, uid, caseId);
   if (!grant || grant.status !== 'active' || grant.purpose !== kase.purpose) deny('grant');
-  if (!(ms(grant.issuedAt) < ms(grant.expiresAt) && now < ms(grant.expiresAt))) deny('grant_time');
+  // R5: semua cap waktu wajib angka hingga; issuedAt di masa depan ditolak.
+  const gi = ms(grant.issuedAt), ge = ms(grant.expiresAt);
+  if (!Number.isFinite(gi) || !Number.isFinite(ge) || !Number.isFinite(ms(kase.needEndsAt))) deny('grant_time');
+  if (gi > now) deny('grant_future');
+  if (!(gi < ge && now < ge)) deny('grant_time');
   if (ms(grant.expiresAt) > ms(kase.needEndsAt)) deny('grant_need');
   if (typeof grant.decisionRef !== 'string' || !DECISION_RE.test(grant.decisionRef)) deny('decision_ref');
   if (!Array.isArray(grant.fileIds) || !grant.fileIds.includes(fileId)) deny('file');
@@ -70,7 +89,7 @@ export async function authorize(repo, { uid, caseId, fileId, version, now }) {
   const dec = await repo.getDecision(grant.decisionRef);
   if (!dec || dec.status !== 'active') deny('decision');
   if (dec.principalUid !== uid || dec.crewUid !== kase.crewUid || dec.caseId !== caseId || dec.purpose !== kase.purpose) deny('decision_match');
-  if (!(now < ms(dec.expiresAt)) || ms(grant.expiresAt) > ms(dec.expiresAt)) deny('decision_time');
+  if (!Number.isFinite(ms(dec.expiresAt)) || !(now < ms(dec.expiresAt)) || ge > ms(dec.expiresAt)) deny('decision_time');
   if (!Array.isArray(dec.fileIds) || !dec.fileIds.includes(fileId) || !dec.fileVersions || dec.fileVersions[fileId] !== version) deny('decision_scope');
   // Lokasi byte diturunkan server, bukan dari permintaan.
   return { crewUid: kase.crewUid, caseId, fileId, version, decisionRef: grant.decisionRef };
@@ -78,6 +97,7 @@ export async function authorize(repo, { uid, caseId, fileId, version, now }) {
 
 export function createDownloadProxy(deps, opts = {}) {
   const auditTimeoutMs = opts.auditTimeoutMs ?? 2000;
+  const drainTimeoutMs = opts.drainTimeoutMs ?? 30000;
 
   function emptyResponse(res, status, extra = {}) {
     res.writeHead(status, { ...DENY_HEADERS, 'Content-Length': '0', ...extra });
@@ -88,30 +108,66 @@ export function createDownloadProxy(deps, opts = {}) {
     try { deps.log({ corr: entry.corr, event: entry.event, code: entry.code, bytes: entry.bytes }); } catch { /* log tidak boleh membuka jalur */ }
   }
 
+  function now() {
+    const t = deps.clock();
+    if (typeof t !== 'number' || !Number.isFinite(t)) throw new Deny(503, 'clock');
+    return t;
+  }
+
+  // Cap waktu untuk catatan outcome: jam tersuntik; bila jam rusak, null (bukan Date.now()).
+  function safeAt() {
+    try { const t = deps.clock(); return typeof t === 'number' && Number.isFinite(t) ? t : null; } catch { return null; }
+  }
+
   async function auditGate(intent) {
     const ack = await withTimeout(deps.audit.record(intent), auditTimeoutMs);
     if (!ack || ack.ok !== true) throw new Deny(503, 'audit_rejected');
     return ack;
   }
 
-  async function auditOutcome(record) {
-    // Hasil pengiriman dicatat terpisah dari intent; kegagalan di sini tidak mengubah fakta
-    // bahwa intent sudah tercatat, tetapi tidak pernah dianggap "terkirim".
-    try { await withTimeout(deps.audit.record(record), auditTimeoutMs); return true; } catch { return false; }
+  // R1: outcome dianggap TERCATAT hanya bila ack.ok === true. false/null/undefined/ACK rusak/
+  // exception/timeout = tidak tercatat. Kegagalan ini tidak pernah memicu pengiriman ulang
+  // dan tidak mengubah status respons; hanya dicatat sebagai 'outcome_unrecorded' di log.
+  async function auditOutcome(corr, record) {
+    let recorded = false;
+    try {
+      const ack = await withTimeout(deps.audit.record({ type: 'delivery_outcome', corr, ...record }), auditTimeoutMs);
+      recorded = !!ack && ack.ok === true;
+    } catch { recorded = false; }
+    safeLog({ corr, event: recorded ? 'outcome_recorded' : 'outcome_unrecorded', code: record.outcome, bytes: record.bytesHandedToTransport ?? 0 });
+    return recorded;
+  }
+
+  async function closeIter(iter) {
+    try { if (iter && typeof iter.return === 'function') await iter.return(); } catch { /* sumber sudah gagal */ }
+  }
+
+  // R4: tunggu 'drain' bila write() mengembalikan false (backpressure); berhenti bila koneksi
+  // ditutup atau batas waktu habis.
+  function waitDrain(res) {
+    return new Promise((resolve) => {
+      let t;
+      const done = (v) => { clearTimeout(t); res.off?.('drain', onDrain); res.off?.('close', onClose); resolve(v); };
+      const onDrain = () => done('drain');
+      const onClose = () => done('close');
+      res.once('drain', onDrain);
+      res.once('close', onClose);
+      t = setTimeout(() => done('timeout'), drainTimeoutMs);
+    });
   }
 
   return async function handle(req, res) {
     let corr = 'corr-unavailable';
     try {
-      // P05: dependensi hilang = gagal tertutup.
-      for (const k of REQUIRED_DEPS) if (!deps || deps[k] == null) throw new Deny(503, 'missing_dependency');
-      for (const k of REQUIRED_REPO) if (typeof deps.repo[k] !== 'function') throw new Deny(503, 'missing_dependency');
+      // P05/R5: dependensi hilang atau salah tipe = gagal tertutup.
+      if (!depsValid(deps)) throw new Deny(503, 'missing_dependency');
       corr = String(deps.newCorrelationId());
 
-      // P11: hanya GET; Range/kondisional ditolak eksplisit (tidak ada 206/304 tanpa audit).
+      // P11/R3: hanya GET (405 + Allow: GET). Range dan seluruh header kondisional ditolak 403
+      // karena kebijakan OSC (bukan 416): tidak ada 206/304.
       if (req.method !== 'GET') { safeLog({ corr, event: 'deny', code: 'method' }); return emptyResponse(res, 405, { Allow: 'GET' }); }
       const h = Object.fromEntries(Object.entries(req.headers || {}).map(([k, v]) => [k.toLowerCase(), v]));
-      if (FORBIDDEN_REQUEST_HEADERS.some((k) => k in h)) { safeLog({ corr, event: 'deny', code: 'conditional_or_range' }); return emptyResponse(res, 416); }
+      if (FORBIDDEN_REQUEST_HEADERS.some((k) => k in h)) throw new Deny(403, 'conditional_or_range');
 
       // P08: jalur ketat; tanpa query, encoding, atau traversal.
       const raw = String(req.url || '');
@@ -129,32 +185,53 @@ export function createDownloadProxy(deps, opts = {}) {
       try { claims = await deps.verifyToken(auth.slice(7)); } catch { throw new Deny(401, 'token'); }
       if (!claims || typeof claims.uid !== 'string' || claims.email_verified !== true) throw new Deny(401, 'token');
       const uid = claims.uid;
+      const authz = () => authorize(deps.repo, { uid, caseId, fileId, version: ver, now: now() });
 
-      // P03–P06: otorisasi hidup (5 dokumen).
-      const scope = await authorize(deps.repo, { uid, caseId, fileId, version: ver, now: deps.clock() });
+      // Validasi #1 (P03–P06): otorisasi hidup 5 dokumen.
+      const scope = await authz();
 
       // P01/P07: audit intent diakui sebelum byte pertama.
-      const intent = { type: 'delivery_intent', corr, at: deps.clock(), principalUid: uid, crewUid: scope.crewUid, caseId, fileId, version: ver, decisionRef: scope.decisionRef };
+      const intent = { type: 'delivery_intent', corr, at: now(), principalUid: uid, crewUid: scope.crewUid, caseId, fileId, version: ver, decisionRef: scope.decisionRef };
       await auditGate(intent);
 
-      // P09: batas pencabutan — validasi ulang setelah ack, sebelum byte pertama.
+      // Validasi #2 (P09): setelah ack intent, sebelum membuka sumber byte.
       let scope2;
       try {
-        scope2 = await authorize(deps.repo, { uid, caseId, fileId, version: ver, now: deps.clock() });
+        scope2 = await authz();
+        if (!sameScope(scope2, intent)) throw new Deny(403, 'scope_changed');
       } catch (e) {
-        await auditOutcome({ type: 'delivery_outcome', corr, at: deps.clock(), outcome: 'denied_at_revalidation', bytes: 0 });
+        await auditOutcome(corr, { at: safeAt(), outcome: 'denied_at_revalidation', bytesHandedToTransport: 0 });
         throw e;
       }
 
-      // Sumber byte: lokasi dari scope server. Ambil potongan pertama sebelum writeHead agar
-      // kegagalan awal tetap nol byte.
+      // Sumber byte: lokasi dari scope server. Potongan pertama disiapkan sebelum writeHead.
+      const ref = { crewUid: scope2.crewUid, caseId: scope2.caseId, fileId: scope2.fileId, version: scope2.version };
       let iter, first;
       try {
-        iter = deps.bytes.open({ crewUid: scope2.crewUid, caseId, fileId, version: ver })[Symbol.asyncIterator]();
+        iter = deps.bytes.open(ref)[Symbol.asyncIterator]();
         first = await iter.next();
       } catch {
-        await auditOutcome({ type: 'delivery_outcome', corr, at: deps.clock(), outcome: 'source_failed', bytes: 0 });
+        await closeIter(iter);
+        await auditOutcome(corr, { at: safeAt(), outcome: 'source_failed', bytesHandedToTransport: 0 });
         throw new Deny(503, 'source');
+      }
+
+      // Validasi #3 (R2): FINAL, setelah potongan pertama siap dan sebelum writeHead/byte pertama.
+      // Scope final wajib identik dengan audit intent dan referensi sumber byte.
+      try {
+        const scope3 = await authz();
+        if (!sameScope(scope3, intent) || !sameScope(scope3, { ...ref, decisionRef: intent.decisionRef })) throw new Deny(403, 'scope_changed');
+      } catch (e) {
+        await closeIter(iter);
+        await auditOutcome(corr, { at: safeAt(), outcome: 'denied_at_final_check', bytesHandedToTransport: 0 });
+        throw e;
+      }
+
+      // R4: klien sudah putus sebelum byte pertama -> jangan kirim header/byte.
+      if (res.destroyed) {
+        await closeIter(iter);
+        await auditOutcome(corr, { at: safeAt(), outcome: 'client_disconnected_before_first_byte', bytesHandedToTransport: 0, serverCompleted: false, clientReceipt: 'unconfirmed' });
+        return;
       }
 
       res.writeHead(200, {
@@ -162,32 +239,48 @@ export function createDownloadProxy(deps, opts = {}) {
         'Content-Type': 'application/octet-stream',
         'Content-Disposition': `attachment; filename="${fileId}-v${ver}.bin"`,
         'Content-Security-Policy': "default-src 'none'; sandbox",
+        'Accept-Ranges': 'none',
         'X-Correlation-Id': corr,
       });
-      let sent = 0;
-      let outcome = 'delivered';
-      try {
-        let step = first;
-        while (!step.done) {
-          if (res.destroyed) { outcome = 'client_disconnected'; break; }
-          const chunk = Buffer.from(step.value);
-          res.write(chunk);
-          sent += chunk.length;
-          step = await iter.next();
+
+      // R4: bedakan (a) byte diserahkan ke transport, (b) respons diselesaikan server,
+      // (c) penerimaan klien — (c) TIDAK PERNAH diklaim oleh proxy ('unconfirmed').
+      let handed = 0;
+      let outcome = null;
+      let step = first;
+      while (!step.done) {
+        if (res.destroyed) { outcome = 'client_disconnected'; break; }
+        const chunk = Buffer.from(step.value);
+        let ok;
+        try { ok = res.write(chunk); } catch { outcome = 'transport_write_failed'; break; }
+        handed += chunk.length;
+        if (ok === false) {
+          const why = await waitDrain(res);
+          if (why === 'close' || res.destroyed) { outcome = 'client_disconnected'; break; }
+          if (why === 'timeout') { outcome = 'transport_stalled'; break; }
         }
-      } catch {
-        outcome = 'source_failed_partial';
+        try { step = await iter.next(); } catch { outcome = 'source_failed_partial'; break; }
       }
-      if (outcome === 'delivered') res.end(); else if (typeof res.destroy === 'function') res.destroy();
-      const recorded = await auditOutcome({ type: 'delivery_outcome', corr, at: deps.clock(), outcome, bytes: sent });
-      safeLog({ corr, event: recorded ? outcome : 'outcome_unrecorded', code: outcome, bytes: sent });
+      let serverCompleted = false;
+      if (outcome === null) {
+        if (res.destroyed) outcome = 'client_disconnected';
+        else {
+          try { res.end(); serverCompleted = true; outcome = 'server_completed'; } catch { outcome = 'transport_end_failed'; }
+        }
+      }
+      if (!serverCompleted) {
+        await closeIter(iter);
+        try { if (typeof res.destroy === 'function' && !res.destroyed) res.destroy(); } catch { /* abaikan */ }
+      }
+      await auditOutcome(corr, { at: safeAt(), outcome, bytesHandedToTransport: handed, serverCompleted, clientReceipt: 'unconfirmed' });
       return;
     } catch (e) {
       const status = e instanceof Deny ? e.status : 503;
       const code = e instanceof Deny ? e.code : 'exception';
       safeLog({ corr, event: 'deny', code });
       // P03: respons tolak seragam; tidak membedakan case milik orang lain vs tidak ada.
-      try { if (!res.headersSent) emptyResponse(res, status === 403 || status === 404 ? 403 : status); } catch { /* abaikan */ }
+      const st = status === 403 || status === 404 ? 403 : status;
+      try { if (!res.headersSent) emptyResponse(res, st, st === 401 ? { 'WWW-Authenticate': 'Bearer' } : {}); } catch { /* abaikan */ }
     }
   };
 }
