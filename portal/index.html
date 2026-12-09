@@ -94,7 +94,6 @@ import { getFirestore, doc, getDoc, setDoc, updateDoc, addDoc, deleteDoc, collec
 
 const app = initializeApp({apiKey:"AIzaSyDaAcIrOl57jqGIx5muo9-Vs6UMv2a5VKE",authDomain:"osc-portal-d2f7b.firebaseapp.com",projectId:"osc-portal-d2f7b",storageBucket:"osc-portal-d2f7b.firebasestorage.app",messagingSenderId:"1082443960918",appId:"1:1082443960918:web:0b37872d2a3244e49361f7"});
 const auth = getAuth(app);
-try { auth.languageCode = (localStorage.getItem('osc-lang') || (/^id\b/i.test(navigator.language||'') ? 'id' : 'en')) === 'en' ? 'en' : 'id'; } catch (e) { auth.languageCode = 'id'; }
 const db = getFirestore(app);
 const ADMIN_EMAIL = 'tinupatta@gmail.com';
 const MAX_FILE = 650 * 1024;
@@ -106,8 +105,8 @@ welcome:'Portal OSC',welcomeP:'Satu tempat untuk calon crew, principal, dan tim 
 login:'Masuk',register:'Daftar',email:'Email',password:'Kata sandi (min. 6 karakter)',google:'Lanjut dengan Google',forgot:'Lupa kata sandi?',resetSent:'Link atur ulang kata sandi sudah dikirim ke email Anda.',
 iam:'Saya mendaftar sebagai',roleCrew:'Calon crew kapal',rolePrincipal:'Principal / pemilik kapal / operator',fullname:'Nama lengkap',phone:'No. WhatsApp',company:'Nama perusahaan',country:'Negara',
 consent:'Saya menyetujui PT Osher Samudra Crewing menyimpan dan memproses data pribadi saya untuk keperluan rekrutmen dan penempatan, sesuai UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi. Data hanya dibagikan kepada principal terkait atas persetujuan OSC.',
-consentPr:'Saya menyetujui PT Osher Samudra Crewing menyimpan dan memproses data pribadi saya dan data perusahaan saya untuk keperluan layanan penyediaan crew, komunikasi, dan penagihan, sesuai UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi. Data kandidat yang dibagikan OSC hanya boleh dipakai untuk proses rekrutmen tersebut.',
-needConsent:'Mohon centang persetujuan data pribadi.',chooseRole:'Lengkapi akun Anda',continue:'Lanjutkan',verifySent:'Email verifikasi sudah dikirim. Silakan cek kotak masuk Anda.',verifyNeed:'Verifikasi email Anda dulu sebelum mengirim permintaan. Buka email dari Portal OSC (cek juga folder Spam/Promosi), klik tautannya, lalu tekan "Saya sudah verifikasi".',verifyResend:'Kirim ulang email verifikasi',verifyDone:'Saya sudah verifikasi',verifyResent:'Email verifikasi dikirim ulang.',verifyStill:'Email belum terverifikasi. Klik tautan di email terlebih dahulu.',verifyOk:'Email terverifikasi. Silakan kirim permintaan Anda.',verifyWait:'Terlalu sering. Tunggu beberapa menit lalu coba lagi.',
+consentPr:'Saya menyetujui PT Osher Samudra Crewing memproses data pribadi saya (nama, email, nomor WhatsApp, dan nama perusahaan) untuk mengelola akun Portal OSC saya dan menindaklanjuti permintaan tenaga kerja yang saya ajukan, sesuai UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi.',
+needConsent:'Mohon centang persetujuan data pribadi.',chooseRole:'Lengkapi akun Anda',continue:'Lanjutkan',verifySent:'Email verifikasi sudah dikirim. Silakan cek kotak masuk Anda.',verifyNeed:'Verifikasi email Anda dulu sebelum mengirim permintaan. Buka email dari Portal OSC (cek juga folder Spam/Promosi), klik tautannya, lalu tekan "Saya sudah verifikasi".',verifyResend:'Kirim ulang email verifikasi',verifyDone:'Saya sudah verifikasi',verifyResent:'Permintaan pengiriman ulang email verifikasi sudah diproses. Cek kotak masuk dan folder Spam dalam beberapa menit.',verifyNet:'Status verifikasi belum dapat diperbarui (koneksi atau sesi bermasalah). Permintaan belum dikirim. Periksa koneksi lalu coba lagi.',verifyStill:'Email belum terverifikasi. Klik tautan di email terlebih dahulu.',verifyOk:'Email terverifikasi. Silakan kirim permintaan Anda.',verifyWait:'Terlalu sering. Tunggu beberapa menit lalu coba lagi.',
 or:'atau',
 crewTitle:'Dasbor Calon Crew',status:'Status lamaran',profile:'Profil & pengalaman',position:'Posisi yang dilamar',dept:'Departemen',deck:'Dek',engine:'Mesin',catering:'Catering / Galley',other:'Lainnya',
 expYears:'Pengalaman di kapal (tahun)',lastVessel:'Jenis kapal terakhir',avail:'Siap bergabung mulai',certs:'Sertifikat yang dimiliki',notes:'Catatan tambahan',
@@ -127,8 +126,8 @@ welcome:'OSC Portal',welcomeP:'One place for crew candidates, principals and the
 login:'Sign in',register:'Register',email:'Email',password:'Password (min. 6 characters)',google:'Continue with Google',forgot:'Forgot password?',resetSent:'A password reset link has been sent to your email.',
 iam:'I am registering as',roleCrew:'Seafarer / crew candidate',rolePrincipal:'Principal / shipowner / operator',fullname:'Full name',phone:'WhatsApp number',company:'Company name',country:'Country',
 consent:'I agree that PT Osher Samudra Crewing may store and process my personal data for recruitment and placement purposes, in line with Indonesian Law No. 27 of 2022 on Personal Data Protection. Data is only shared with relevant principals with OSC approval.',
-consentPr:'I agree that PT Osher Samudra Crewing may store and process my personal data and my company data for crew supply services, communication and invoicing, in line with Indonesian Law No. 27 of 2022 on Personal Data Protection. Candidate data shared by OSC may only be used for that recruitment process.',
-needConsent:'Please tick the personal data consent.',chooseRole:'Complete your account',continue:'Continue',verifySent:'A verification email has been sent. Please check your inbox.',verifyNeed:'Please verify your email before sending a request. Open the email from Portal OSC (check Spam/Promotions too), click the link, then press "I have verified".',verifyResend:'Resend verification email',verifyDone:'I have verified',verifyResent:'Verification email sent again.',verifyStill:'Email not verified yet. Please click the link in the email first.',verifyOk:'Email verified. You can send your request now.',verifyWait:'Too many attempts. Please wait a few minutes and try again.',
+consentPr:'I agree that PT Osher Samudra Crewing may process my personal data (name, email, WhatsApp number and company name) to manage my Portal OSC account and follow up on the manpower requests I submit, in line with Indonesian Law No. 27 of 2022 on Personal Data Protection.',
+needConsent:'Please tick the personal data consent.',chooseRole:'Complete your account',continue:'Continue',verifySent:'A verification email has been sent. Please check your inbox.',verifyNeed:'Please verify your email before sending a request. Open the email from Portal OSC (check Spam/Promotions too), click the link, then press "I have verified".',verifyResend:'Resend verification email',verifyDone:'I have verified',verifyResent:'Your request to resend the verification email has been processed. Check your inbox and Spam folder in a few minutes.',verifyNet:'Your verification status could not be refreshed (connection or session problem). The request has not been sent. Check your connection and try again.',verifyStill:'Email not verified yet. Please click the link in the email first.',verifyOk:'Email verified. You can send your request now.',verifyWait:'Too many attempts. Please wait a few minutes and try again.',
 or:'or',
 crewTitle:'Crew Candidate Dashboard',status:'Application status',profile:'Profile & experience',position:'Position applied for',dept:'Department',deck:'Deck',engine:'Engine',catering:'Catering / Galley',other:'Other',
 expYears:'Sea experience (years)',lastVessel:'Last vessel type',avail:'Available from',certs:'Certificates held',notes:'Additional notes',
@@ -147,6 +146,7 @@ errGeneric:'Something went wrong. Please try again.',name:'Name',contact:'Contac
 let LANG = 'id';
 try { LANG = localStorage.getItem('osc-lang') || (/^id\b/i.test(navigator.language||'') ? 'id' : 'en'); } catch (e) {}
 if (LANG !== 'id' && LANG !== 'en') LANG = 'id';
+auth.languageCode = LANG;
 const t = k => (T[LANG][k] ?? T.id[k] ?? k);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $ = s => document.querySelector(s);
@@ -181,13 +181,17 @@ const errText = e => { const c = (e && e.code) || ''; const m = {
   'auth/too-many-requests': t('verifyWait'),
   'permission-denied': (PROFILE && PROFILE.role==='principal' && needsVerify(USER)) ? t('verifyNeed') : (LANG==='id'?'Akses ditolak. Silakan muat ulang halaman atau hubungi OSC.':'Access denied. Please reload the page or contact OSC.')}; return m[c] || t('errGeneric'); };
 /* Klaim email_verified di token baru diperbarui Firebase setelah ±1 jam; segarkan agar aturan Firestore langsung membaca status terbaru. */
-const needsVerify = u => !!u && !u.emailVerified && !(u.providerData||[]).some(p=>p.providerId==='google.com');
-async function freshVerified(u) {
-  if (!u) return false;
-  if (!u.emailVerified && typeof u.reload === 'function') { try { await u.reload(); } catch (e) {} }
-  if (!u.emailVerified) return false;
-  try { if (typeof u.getIdTokenResult === 'function') { const r = await u.getIdTokenResult(); if (r.claims.email_verified !== true) await u.getIdToken(true); } } catch (e) {}
-  return true;
+const needsVerify = u => !!u && !u.emailVerified;
+/* 'verified' hanya bila reload berhasil, emailVerified true, DAN klaim token email_verified terbukti true (fail-closed). */
+async function verifyState(u) {
+  if (!u) return 'unverified';
+  try { await u.reload(); } catch (e) { return 'refresh_failed'; }
+  if (!u.emailVerified) return 'unverified';
+  try {
+    let r = await u.getIdTokenResult();
+    if (r.claims.email_verified !== true) { await u.getIdToken(true); r = await u.getIdTokenResult(); }
+    return r.claims.email_verified === true ? 'verified' : 'refresh_failed';
+  } catch (e) { return 'refresh_failed'; }
 }
 
 /* ---------------- State & routing ---------------- */
@@ -197,7 +201,7 @@ $('#logout').addEventListener('click', async () => { await signOut(auth); });
 
 onAuthStateChanged(auth, async u => {
   USER = u; PROFILE = null;
-  if (u) { await freshVerified(u); try { const s = await getDoc(doc(db,'users',u.uid)); PROFILE = s.exists() ? s.data() : null; } catch (e) { PROFILE = null; } }
+  if (u) { await verifyState(u).catch(() => {}); try { const s = await getDoc(doc(db,'users',u.uid)); PROFILE = s.exists() ? s.data() : null; } catch (e) { PROFILE = null; } }
   $('#logout').hidden = !u;
   $('#who').textContent = u ? (u.email || '') : '';
   route();
@@ -390,14 +394,21 @@ async function renderPrincipal(VIEW) {
   <div class="card"><h2>${t('invoices')}</h2><div id="invs"></div></div>${VIEW?'':accountCard()}`;
   if (!VIEW) wireAccountDelete('principal');
   const vb = $('#vb'); if (vb) {
-    $('#vbSend').addEventListener('click', async () => { try { await sendEmailVerification(USER); note($('#vbm'),'ok',t('verifyResent')); } catch (x) { note($('#vbm'),'err',errText(x)); } });
-    $('#vbDone').addEventListener('click', async () => { if (await freshVerified(USER)) { vb.innerHTML = `<div class="msg ok">${t('verifyOk')}</div>`; } else note($('#vbm'),'err',t('verifyStill')); });
+    const busy = async (btn, fn) => { if (btn.disabled) return; btn.disabled = true; try { await fn(); } finally { btn.disabled = false; } };
+    $('#vbSend').addEventListener('click', e => busy(e.currentTarget, async () => { try { await sendEmailVerification(USER); note($('#vbm'),'ok',t('verifyResent')); } catch (x) { note($('#vbm'),'err',errText(x)); } }));
+    $('#vbDone').addEventListener('click', e => busy(e.currentTarget, async () => { const st = await verifyState(USER);
+      if (st === 'verified') vb.innerHTML = `<div class="msg ok">${t('verifyOk')}</div>`; else note($('#vbm'),'err',t(st === 'unverified' ? 'verifyStill' : 'verifyNet')); }));
   }
   $('#rf').addEventListener('submit', async e => { e.preventDefault(); const v = $('#r_v').value.trim(), r = $('#r_r').value.trim(); if (!v || !r) return;
-    if (!VIEW && !(await freshVerified(USER)) && needsVerify(USER)) { note($('#rm'),'err',t('verifyNeed')); const b = $('#vb'); if (b) b.scrollIntoView({behavior:'smooth', block:'center'}); return; }
+    const sb = e.submitter || $('#rf button[type=submit]'); if (sb.disabled) return; sb.disabled = true;
+    try {
+    if (!VIEW) { const st = await verifyState(USER);
+      if (st === 'unverified') { note($('#rm'),'err',t('verifyNeed')); const b = $('#vb'); if (b) b.scrollIntoView({behavior:'smooth', block:'center'}); return; }
+      if (st !== 'verified') { note($('#rm'),'err',t('verifyNet')); return; } }
     try { await addDoc(collection(db,'requests'), { principalUid: uid, principalName: PROFILE_.company || PROFILE_.name, email: (VIEW ? VIEW.p.email : USER.email), phone: PROFILE_.phone||'', vessel: v, rank: r, qty: Number($('#r_q').value||1), joinDate: $('#r_d').value, salary: $('#r_s').value.trim(), notes: $('#r_n').value.trim(), status: 'baru', createdAt: serverTimestamp() });
       notify('principal_request', { name: PROFILE_.name, company: PROFILE_.company, email: (VIEW ? VIEW.p.email : USER.email), phone: PROFILE_.phone||'', vessel: v, rank: r, qty: $('#r_q').value||1, joinDate: $('#r_d').value });
-      e.target.reset(); note($('#rm'),'ok',t('reqSent')); track('principal_request'); loadReqs(); } catch (x) { note($('#rm'),'err',errText(x)); } });
+      e.target.reset(); note($('#rm'),'ok',t('reqSent')); track('principal_request'); loadReqs(); } catch (x) { note($('#rm'),'err',errText(x)); }
+    } finally { sb.disabled = false; } });
   const loadReqs = async () => { const s = await getDocs(query(collection(db,'requests'), where('principalUid','==',uid))); const l = s.docs.map(d=>d.data());
     $('#reqs').innerHTML = l.length ? `<div class="scroll"><table><thead><tr><th>${t('vessel')}</th><th>${t('rank')}</th><th>${t('qty')}</th><th>${t('joinDate')}</th><th>${t('reqStatus')}</th></tr></thead><tbody>${l.map(r=>`<tr><td>${esc(r.vessel)}</td><td>${esc(r.rank)}</td><td>${esc(r.qty)}</td><td>${esc(r.joinDate||'-')}</td><td>${stBadge(r.status)}</td></tr>`).join('')}</tbody></table></div>` : `<p class="muted">${t('noReqs')}</p>`; };
   loadReqs().catch(()=>{});
