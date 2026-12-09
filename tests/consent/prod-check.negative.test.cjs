@@ -10,7 +10,7 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const V = '20261203', RB = '20261203-rb';
 const OLD_REF = process.env.OLD_REF || 'e0d1640';
 // PR #24 (review ChatGPT 7433222074 butir 3): rilis lanjutan memakai RELEASE_ID ≠ ?v. BASE_REF = rilis PR #22 di gh-pages.
-const RID = '20261206-kbli', BASE_REF = process.env.BASE_REF || 'ba398bc';
+const RID = '20261209-pverify', BASE_REF = process.env.BASE_REF || 'ba398bc';
 const FILES = ['index.html', 'shore-based/index.html', 'portal/index.html', 'consent.js'];
 const cur = f => fs.readFileSync(path.join(ROOT, f));
 const OLD = Object.fromEntries(FILES.map(f => [f, execFileSync('git', ['show', `${OLD_REF}:${f}`], { cwd: ROOT })]));
@@ -66,7 +66,7 @@ const S = [
   ['manifest tidak ada', 'pr', V, null, 'none', false],
   ['manifest versi lain', 'pr', V, 'pr', 'none', false, {}, 'wrongVersion'],
   // RELEASE_ID (PR #24): ?v tetap V, manifest diidentifikasi RELEASE_ID
-  ['KONTROL POSITIF: RELEASE_ID + manifest repo (docs/claude/release/manifest-20261206-kbli.json)', 'pr', V, null, 'none', true, { RELEASE_ID: RID }, 'repo'],
+  ['KONTROL POSITIF: RELEASE_ID + manifest repo (docs/claude/release/manifest-20261209-pverify.json)', 'pr', V, null, 'none', true, { RELEASE_ID: RID }, 'repo'],
   ['KONTROL POSITIF: RELEASE_ID + manifest sintetis versi sama', 'pr', V, 'pr', 'none', true, { RELEASE_ID: RID }, 'rid'],
   ['RELEASE_ID salah (manifest repo tidak ada)', 'pr', V, null, 'none', false, { RELEASE_ID: '20261204-salah' }, 'repo', /manifest tidak terbaca/],
   ['RELEASE_ID ≠ versi manifest', 'pr', V, 'pr', 'none', false, { RELEASE_ID: '20261204-salah' }, 'rid', /versi manifest/],
