@@ -22,7 +22,8 @@ env:
   PW_VERSION: '1.63.0'
   # Manifest rilis yang dicocokkan dengan file di branch ini. PR #22 = 20261203; rilis lanjutan event #15 = 20261204-inq
   # (HTML /shore-based/ berubah, consent.js tidak, sehingga ?v tetap 20261203). 20261206-kbli = teks legalitas KBLI 78200 di /shore-based/ (#8).
-  RELEASE_MANIFEST: '20261206-kbli'
+  # 20261209-pverify = UX verifikasi email principal di /portal/ (#33).
+  RELEASE_MANIFEST: '20261209-pverify'
 jobs:
   consent:
     runs-on: ubuntu-latest
@@ -62,6 +63,11 @@ jobs:
         if: inputs.expect_release == ''
         env: { NODE_PATH: '${{ runner.temp }}/pw/node_modules' }
         run: node tests/consent/inquiry-event.test.cjs 2>&1 | tee evidence/inquiry-event.log; test ${PIPESTATUS[0]} -eq 0
+        shell: bash
+      - name: Portal — UX verifikasi email principal (#33), Firebase tiruan
+        if: inputs.expect_release == ''
+        env: { NODE_PATH: '${{ runner.temp }}/pw/node_modules' }
+        run: node tests/consent/portal-verify.test.cjs 2>&1 | tee evidence/portal-verify.log; test ${PIPESTATUS[0]} -eq 0
         shell: bash
       - name: Kontrol negatif pemeriksa produksi (fail-closed)
         if: inputs.expect_release == ''
