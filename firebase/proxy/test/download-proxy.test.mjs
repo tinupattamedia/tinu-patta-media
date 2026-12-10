@@ -117,7 +117,9 @@ function mockRes(trace, opts = {}) {
     status: null, headers: null, chunks: [], ended: false, destroyed: false, headersSent: false,
     once(ev, fn) { (listeners[ev] ||= []).push(fn); },
     off(ev, fn) { listeners[ev] = (listeners[ev] || []).filter((x) => x !== fn); },
-    emit(ev) { const ls = listeners[ev] || []; listeners[ev] = []; ls.forEach((fn) => fn()); },
+    emit(ev) { trace.push(`res:evt:${ev}`); const ls = listeners[ev] || []; listeners[ev] = []; ls.forEach((fn) => fn()); },
+    listenerCount(ev) { return (listeners[ev] || []).length; },
+    writableFinished: false,
     writeHead(s, h) { this.status = s; this.headers = h; this.headersSent = true; trace.push(`res:head:${s}`); },
     write(c) {
       if (opts.writeThrows) throw new Error('EPIPE');
@@ -133,7 +135,21 @@ function mockRes(trace, opts = {}) {
       }
       return true;
     },
-    end() { if (opts.endThrows) throw new Error('end failed'); this.ended = true; trace.push('res:end'); },
+    end() {
+      if (opts.endThrows) throw new Error('end failed');
+      this.ended = true; trace.push('res:end');
+      // F02: penyelesaian transport dimodelkan terpisah dari end().
+      const fin = opts.finish ?? 'async';
+      const finish = () => { this.writableFinished = true; this.emit('finish'); };
+      const close = () => { this.destroyed = true; this.emit('close'); };
+      if (fin === 'async') setImmediate(finish);
+      else if (fin === 'sync-flag') this.writableFinished = true; // selesai sinkron tanpa event yang sempat didengar
+      else if (fin === 'close') setImmediate(close);
+      else if (fin === 'error') setImmediate(() => this.emit('error'));
+      else if (fin === 'finish-then-close') setImmediate(() => { finish(); close(); });
+      else if (fin === 'error-after-finish') setImmediate(() => { finish(); this.emit('error'); });
+      // 'never': tidak ada event (uji timeout)
+    },
     destroy() { this.destroyed = true; trace.push('res:destroy'); },
   };
   return res;
@@ -475,6 +491,87 @@ const CASES = {
       rec('R5', v, 'DENY 403, 0 byte, no audit', ok ? 'DENY 403, 0 byte, no audit' : `status=${res.status}`, { bytes: body(res).length }); assert.ok(ok, `R5/${v}`);
     }
   },
+  // ---------- F01 (S10): cap waktu tepercaya dibaca setelah lookup terakhir ----------
+  async F01(f) {
+    const G = `${CREW}/${P}/${CASE}`;
+    const GE = T0 + 13 * DAY;
+    // Batas tiap komponen. Invarian data: grant.expiresAt <= needEndsAt dan <= decision.expiresAt,
+    // jadi untuk batas case/decision tenggat itu disamakan dengan grant.expiresAt.
+    const deadlines = {
+      'grant.expiresAt': () => {},
+      'case.needEndsAt': (d) => { d.cases[CASE].needEndsAt = GE; },
+      'decision.expiresAt': (d) => { d.decisions['DEC-2026-0101'].expiresAt = GE; },
+    };
+    // Jam berpindah SELAMA lookup terakhir (getDecision) pada putaran otorisasi tertentu.
+    const setup = (w, round, value) => {
+      const orig = w.repo.getDecision;
+      w.deps.repo = { ...w.repo, async getDecision(d) { const r = await orig(d); if (w.calls.authRounds === round) { w.hooks.clock = value; w.trace.push(`clock:moved@round${round}`); } return r; } };
+    };
+    for (const [comp, m] of Object.entries(deadlines)) {
+      for (const round of [1, 3]) {
+        // (a) tepat di batas (equality) -> 403, nol byte, tanpa 200.
+        { const w = world(); m(w.docs); setup(w, round, () => GE); const res = await run(f, w);
+          const o = outcomeOf(w);
+          const okOutcome = round === 1 ? (w.audits.length === 0) : (o?.outcome === 'denied_at_final_check' && o.bytesHandedToTransport === 0 && w.flags.iterClosed);
+          const ok = res.status === 403 && body(res).length === 0 && !w.trace.includes('res:head:200') && !w.trace.includes('res:byte') && okOutcome;
+          const exp = round === 1 ? 'DENY 403, 0 byte, no 200, no audit' : 'DENY 403, 0 byte, no 200, denied_at_final_check';
+          rec('F01', `${comp} = now (expiry during final lookup, round ${round})`, exp, ok ? exp : `status=${res.status} outcome=${o?.outcome}`, { bytes: body(res).length, trace: w.trace.join('>') });
+          assert.ok(ok, `F01/${comp}/eq/r${round} trace ${w.trace.join('>')}`); }
+        // (b) 1 ms sebelum batas -> 200 bila semua syarat sah.
+        { const w = world(); m(w.docs); setup(w, round, () => GE - 1); const res = await run(f, w);
+          const ok = res.status === 200 && body(res).equals(CONTENT) && outcomeOf(w)?.outcome === 'server_completed';
+          rec('F01', `${comp} - 1 ms (round ${round})`, 'ALLOW 200, full bytes', ok ? 'ALLOW 200, full bytes' : `status=${res.status}`, { bytes: body(res).length });
+          assert.ok(ok, `F01/${comp}/minus1/r${round}`); }
+      }
+    }
+    // (c) jam rusak setelah lookup -> 503, nol byte.
+    for (const [v, c] of Object.entries({ NaN: () => NaN, string: () => 'now', throws: () => { throw new Error('clock'); }, Infinity: () => Infinity })) {
+      for (const round of [1, 3]) {
+        const w = world(); setup(w, round, c); const res = await run(f, w);
+        const o = outcomeOf(w);
+        const okOutcome = round === 1 ? w.audits.length === 0 : (o?.outcome === 'denied_at_final_check' && w.flags.iterClosed);
+        const ok = res.status === 503 && body(res).length === 0 && !w.trace.includes('res:head:200') && okOutcome;
+        rec('F01', `clock-${v} after final lookup (round ${round})`, 'DENY 503, 0 byte', ok ? 'DENY 503, 0 byte' : `status=${res.status}`, { bytes: body(res).length });
+        assert.ok(ok, `F01/clock-${v}/r${round} trace ${w.trace.join('>')}`);
+      }
+    }
+  },
+  // ---------- F02 (S11): end diminta != server selesai != penerimaan klien ----------
+  async F02(f) {
+    const vs = {
+      'finish': [{ finish: 'async' }, {}, (res, o) => o.outcome === 'server_completed' && o.serverCompleted === true && o.endRequested === true],
+      'finish-sync-flag (writableFinished)': [{ finish: 'sync-flag' }, {}, (res, o) => o.outcome === 'server_completed' && o.serverCompleted === true],
+      'close-before-finish': [{ finish: 'close' }, {}, (res, o) => o.outcome === 'client_disconnected_before_finish' && o.serverCompleted === false && o.endRequested === true],
+      'async-error-before-finish': [{ finish: 'error' }, {}, (res, o) => o.outcome === 'transport_error_before_finish' && o.serverCompleted === false && res.destroyed],
+      'finish-timeout': [{ finish: 'never' }, { finishTimeoutMs: 30 }, (res, o) => o.outcome === 'transport_finish_timeout' && o.serverCompleted === false && res.destroyed],
+      'finish-then-close': [{ finish: 'finish-then-close' }, {}, (res, o) => o.outcome === 'server_completed' && o.serverCompleted === true],
+      'error-after-finish': [{ finish: 'error-after-finish' }, {}, (res, o) => o.outcome === 'server_completed' && o.serverCompleted === true],
+    };
+    for (const [v, [ro, opts, check]] of Object.entries(vs)) {
+      const w = world(); const res = await run(f, w, req(), ro, opts);
+      await new Promise((r) => setTimeout(r, 5)); // beri waktu event susulan (close/error setelah finish)
+      const outs = w.audits.filter((a) => a.type === 'delivery_outcome');
+      const logOuts = logEvents(w).filter((e) => e.startsWith('outcome_'));
+      const o = outs[0] || {};
+      const iEnd = w.trace.indexOf('res:end');
+      const iOut = w.trace.indexOf('audit:delivery_outcome:sent');
+      const listenersClean = ['finish', 'close'].every((ev) => res.listenerCount(ev) === 0);
+      const ok = check(res, o) && outs.length === 1 && logOuts.length === 1 && o.bytesHandedToTransport === CONTENT.length
+        && o.clientReceipt === 'unconfirmed' && iEnd >= 0 && iOut > iEnd && listenersClean && w.calls.bytesOpen === 1;
+      rec('F02', v, 'outcome tepat sekali, setelah end, listener bersih, clientReceipt=unconfirmed', ok ? 'outcome tepat sekali, setelah end, listener bersih, clientReceipt=unconfirmed' : `outcome=${o.outcome} n=${outs.length}/${logOuts.length} clean=${listenersClean}`, { bytes: o.bytesHandedToTransport, trace: w.trace.join('>') });
+      assert.ok(ok, `F02/${v} outcome=${o.outcome} trace ${w.trace.join('>')}`);
+    }
+    // ACK outcome gagal pada jalur selesai -> tanpa pengiriman ulang.
+    for (const mode of ['throw', 'ok-false', 'hang']) {
+      const w = world(); w.hooks.outcomeMode = mode;
+      const res = await run(f, w, req(), { finish: 'async' }, { auditTimeoutMs: 30 });
+      const ev = logEvents(w);
+      const ok = res.status === 200 && body(res).equals(CONTENT) && res.chunks.length === 2 && w.calls.bytesOpen === 1
+        && ev.filter((e) => e === 'outcome_unrecorded').length === 1 && !ev.includes('outcome_recorded');
+      rec('F02', `finish + outcome ack=${mode}`, '200 once, outcome_unrecorded, no resend', ok ? '200 once, outcome_unrecorded, no resend' : `chunks=${res.chunks.length} log=${ev.join(',')}`, { bytes: body(res).length });
+      assert.ok(ok, `F02/ack-${mode}`);
+    }
+  },
 };
 
 for (const [id, fn] of Object.entries(CASES)) test(id, () => fn(realFactory));
@@ -493,13 +590,15 @@ const NEGATIVE = [
   ['NC3 lookup hidup dipatahkan (repo di-cache)', async () => realFactory, ['P04'], cachedRepo],
   ['NC4 ACK outcome diabaikan (selalu dianggap tercatat)', () => mutantFactory('recorded = !!ack && ack.ok === true;', 'recorded = true;'), ['R1']],
   ['NC5 validasi final setelah potongan pertama dihapus', () => mutantFactory('const scope3 = await authz();', 'const scope3 = intent;'), ['R2']],
+  ['NC6 cap waktu lama (jam dibaca sebelum lookup)', () => mutantFactory('clock: now });', 'clock: ((t0) => () => t0)(now()) });'), ['F01']],
+  ['NC7 end() dianggap finish', () => mutantFactory('const fin = await endAndWaitFinish(res);', "const fin = (res.end(), 'finish');"), ['F02']],
 ];
 for (const [name, mk, ids, wrap] of NEGATIVE) {
   test(name, async () => {
     const f = await mk();
     for (const id of ids) {
       const before = matrix.length;
-      await assert.rejects(() => (wrap ? CASES[id](f, wrap) : CASES[id](f)), `${id} harus GAGAL pada mutan`);
+      await assert.rejects(() => (wrap ? CASES[id](f, wrap) : CASES[id](f)), (e) => { if (!(e instanceof assert.AssertionError)) return false; if (process.env.SHOW_NC) console.log(`[${name.split(" ")[0]}] ${id}: ${String(e.message).split("\n")[0].slice(0, 120)}`); return true; }, `${id} harus GAGAL pada assertion keamanan`);
       matrix.splice(before); // baris mutan tidak masuk matriks utama
       matrix.push({ id: name.split(' ')[0], variant: `${id} vs mutan`, expected: 'test FAILS', actual: 'test FAILS', match: true });
     }

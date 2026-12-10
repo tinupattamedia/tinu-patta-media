@@ -66,31 +66,44 @@ function ms(v) {
 /**
  * Otorisasi hidup. Melempar Deny bila salah satu syarat gagal. Tidak pernah memakai cache.
  * Mengembalikan objek internal (tidak pernah dikirim ke klien).
+ *
+ * F01 (review ChatGPT 7574287782): jam tepercaya dibaca SETELAH seluruh lookup asinkron selesai.
+ * Semua batas waktu (case.needEndsAt, grant.issuedAt/expiresAt, decision.expiresAt) dievaluasi
+ * terhadap cap waktu itu, sehingga kedaluwarsa yang terlewati selama lookup tetap ditolak.
+ * `clock()` melempar Deny 503 bila nilainya bukan angka hingga (gagal tertutup).
+ * Residual: lima lookup tidak atomik; perubahan dokumen di antara lookup tetap mungkin
+ * (dibatasi oleh validasi #2 dan #3, bukan dihilangkan).
  */
-export async function authorize(repo, { uid, caseId, fileId, version, now }) {
+export async function authorize(repo, { uid, caseId, fileId, version, clock }) {
   const deny = (code) => { throw new Deny(403, code); };
+  // Tahap 1: lookup (tanpa keputusan waktu).
   const user = await repo.getUser(uid);
   if (!user || user.role !== 'principal' || user.approved !== true) deny('user');
   const config = await repo.getConfig();
   if (!config || config.approved !== true || config.version !== 1) deny('config');
   const kase = await repo.getCase(caseId);
-  if (!kase || kase.status !== 'open' || kase.principalUid !== uid || !(now < ms(kase.needEndsAt))) deny('case');
+  if (!kase || kase.status !== 'open' || kase.principalUid !== uid) deny('case');
   const grant = await repo.getGrant(kase.crewUid, uid, caseId);
   if (!grant || grant.status !== 'active' || grant.purpose !== kase.purpose) deny('grant');
-  // R5: semua cap waktu wajib angka hingga; issuedAt di masa depan ditolak.
-  const gi = ms(grant.issuedAt), ge = ms(grant.expiresAt);
-  if (!Number.isFinite(gi) || !Number.isFinite(ge) || !Number.isFinite(ms(kase.needEndsAt))) deny('grant_time');
-  if (gi > now) deny('grant_future');
-  if (!(gi < ge && now < ge)) deny('grant_time');
-  if (ms(grant.expiresAt) > ms(kase.needEndsAt)) deny('grant_need');
   if (typeof grant.decisionRef !== 'string' || !DECISION_RE.test(grant.decisionRef)) deny('decision_ref');
   if (!Array.isArray(grant.fileIds) || !grant.fileIds.includes(fileId)) deny('file');
   if (!grant.fileVersions || grant.fileVersions[fileId] !== version) deny('version');
   const dec = await repo.getDecision(grant.decisionRef);
   if (!dec || dec.status !== 'active') deny('decision');
   if (dec.principalUid !== uid || dec.crewUid !== kase.crewUid || dec.caseId !== caseId || dec.purpose !== kase.purpose) deny('decision_match');
-  if (!Number.isFinite(ms(dec.expiresAt)) || !(now < ms(dec.expiresAt)) || ge > ms(dec.expiresAt)) deny('decision_time');
   if (!Array.isArray(dec.fileIds) || !dec.fileIds.includes(fileId) || !dec.fileVersions || dec.fileVersions[fileId] !== version) deny('decision_scope');
+
+  // Tahap 2: jam tepercaya dibaca setelah lookup terakhir, lalu SEMUA batas waktu dievaluasi ulang.
+  const now = clock();
+  const ne = ms(kase.needEndsAt), gi = ms(grant.issuedAt), ge = ms(grant.expiresAt), de = ms(dec.expiresAt);
+  // R5: semua cap waktu wajib angka hingga; issuedAt di masa depan ditolak.
+  if (!Number.isFinite(ne)) deny('case');
+  if (!(now < ne)) deny('case');
+  if (!Number.isFinite(gi) || !Number.isFinite(ge)) deny('grant_time');
+  if (gi > now) deny('grant_future');
+  if (!(gi < ge && now < ge)) deny('grant_time');
+  if (ge > ne) deny('grant_need');
+  if (!Number.isFinite(de) || !(now < de) || ge > de) deny('decision_time');
   // Lokasi byte diturunkan server, bukan dari permintaan.
   return { crewUid: kase.crewUid, caseId, fileId, version, decisionRef: grant.decisionRef };
 }
@@ -98,6 +111,7 @@ export async function authorize(repo, { uid, caseId, fileId, version, now }) {
 export function createDownloadProxy(deps, opts = {}) {
   const auditTimeoutMs = opts.auditTimeoutMs ?? 2000;
   const drainTimeoutMs = opts.drainTimeoutMs ?? 30000;
+  const finishTimeoutMs = opts.finishTimeoutMs ?? 30000;
 
   function emptyResponse(res, status, extra = {}) {
     res.writeHead(status, { ...DENY_HEADERS, 'Content-Length': '0', ...extra });
@@ -156,6 +170,32 @@ export function createDownloadProxy(deps, opts = {}) {
     });
   }
 
+  // F02: `res.end()` hanya MEMINTA penyelesaian. Server dianggap selesai hanya setelah 'finish'
+  // (atau writableFinished === true). Listener dipasang SEBELUM end; close/error/timeout ditangani;
+  // hasil diputuskan tepat sekali dan semua listener dibersihkan.
+  function endAndWaitFinish(res) {
+    return new Promise((resolve) => {
+      let settled = false, t;
+      const handlers = {};
+      const done = (v) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(t);
+        for (const [ev, fn] of Object.entries(handlers)) { try { res.off?.(ev, fn); } catch { /* abaikan */ } }
+        // Cegah 'error' susulan tanpa listener menjatuhkan proses.
+        try { res.once('error', () => {}); } catch { /* abaikan */ }
+        resolve(v);
+      };
+      handlers.finish = () => done('finish');
+      handlers.close = () => done(res.writableFinished === true ? 'finish' : 'close');
+      handlers.error = () => done('error');
+      for (const [ev, fn] of Object.entries(handlers)) res.once(ev, fn);
+      t = setTimeout(() => done('timeout'), finishTimeoutMs);
+      try { res.end(); } catch { done('end_threw'); return; }
+      if (res.writableFinished === true) done('finish');
+    });
+  }
+
   return async function handle(req, res) {
     let corr = 'corr-unavailable';
     try {
@@ -185,7 +225,7 @@ export function createDownloadProxy(deps, opts = {}) {
       try { claims = await deps.verifyToken(auth.slice(7)); } catch { throw new Deny(401, 'token'); }
       if (!claims || typeof claims.uid !== 'string' || claims.email_verified !== true) throw new Deny(401, 'token');
       const uid = claims.uid;
-      const authz = () => authorize(deps.repo, { uid, caseId, fileId, version: ver, now: now() });
+      const authz = () => authorize(deps.repo, { uid, caseId, fileId, version: ver, clock: now });
 
       // Validasi #1 (P03–P06): otorisasi hidup 5 dokumen.
       const scope = await authz();
@@ -262,17 +302,24 @@ export function createDownloadProxy(deps, opts = {}) {
         try { step = await iter.next(); } catch { outcome = 'source_failed_partial'; break; }
       }
       let serverCompleted = false;
+      let endRequested = false;
       if (outcome === null) {
         if (res.destroyed) outcome = 'client_disconnected';
         else {
-          try { res.end(); serverCompleted = true; outcome = 'server_completed'; } catch { outcome = 'transport_end_failed'; }
+          endRequested = true;
+          const fin = await endAndWaitFinish(res);
+          if (fin === 'finish') { serverCompleted = true; outcome = 'server_completed'; }
+          else if (fin === 'end_threw') outcome = 'transport_end_failed';
+          else if (fin === 'close') outcome = 'client_disconnected_before_finish';
+          else if (fin === 'error') outcome = 'transport_error_before_finish';
+          else outcome = 'transport_finish_timeout';
         }
       }
       if (!serverCompleted) {
         await closeIter(iter);
         try { if (typeof res.destroy === 'function' && !res.destroyed) res.destroy(); } catch { /* abaikan */ }
       }
-      await auditOutcome(corr, { at: safeAt(), outcome, bytesHandedToTransport: handed, serverCompleted, clientReceipt: 'unconfirmed' });
+      await auditOutcome(corr, { at: safeAt(), outcome, bytesHandedToTransport: handed, endRequested, serverCompleted, clientReceipt: 'unconfirmed' });
       return;
     } catch (e) {
       const status = e instanceof Deny ? e.status : 503;
