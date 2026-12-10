@@ -25,7 +25,8 @@ env:
   # 20261209-pverify = UX verifikasi email principal di /portal/ (#33).
   # 20261210-paythreshold = skema bayar: >= Rp100 juta transfer langsung, Midtrans < Rp100 juta (beranda + portal).
   # 20261210-fxour = instruksi biaya bank OUR & selisih kurs ditanggung pengirim (portal).
-  RELEASE_MANIFEST: '20261210-fxour'
+  # 20261210-acctlabel = label kolom status tabel rekening resmi OSC (portal).
+  RELEASE_MANIFEST: '20261210-acctlabel'
 jobs:
   consent:
     runs-on: ubuntu-latest
