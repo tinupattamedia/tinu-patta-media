@@ -74,6 +74,7 @@ const ok = (c, m) => { if (c) { pass++; console.log('  ok:', m); } else { fail++
     const big = row(t.page, 'Tagihan besar').first();
     ok(await big.locator('a[data-pay]').count() === 0, 'tagihan Rp1,5 miliar → TANPA tombol Midtrans');
     ok(/Transfer langsung ke rekening resmi PT Osher Samudra Crewing/.test(await big.textContent()), 'tagihan besar → instruksi transfer langsung');
+    ok(/instruksi biaya OUR/.test(await big.textContent()) && /selisih kurs dan biaya konversi ditanggung pengirim/.test(await big.textContent()), 'tagihan besar → biaya bank OUR & selisih kurs ditanggung pengirim');
     ok(/BANK SINTETIS 000-111-222/.test(await big.textContent()) && /a\.n\. PT Osher Samudra Crewing/.test(await big.textContent()), 'tagihan besar → rekening tujuan a.n. PT');
     const legacy = row(t.page, 'Tagihan besar lama');
     ok(await legacy.locator('a[data-pay]').count() === 0, 'tagihan lama Rp300 juta yang masih punya link Midtrans → link disembunyikan');
@@ -84,6 +85,7 @@ const ok = (c, m) => { if (c) { pass++; console.log('  ok:', m); } else { fail++
     const t = await open('', 'en');
     await t.page.locator('#invs table').waitFor({ timeout: 5000 });
     ok(/Direct transfer to the official PT Osher Samudra Crewing bank account/.test(await row(t.page, 'Tagihan besar').first().textContent()), 'EN: instruksi transfer langsung');
+    ok(/charge code OUR/.test(await row(t.page, 'Tagihan besar').first().textContent()), 'EN: charge code OUR');
     ok(t.errors.length === 0, `EN tanpa error JS ${t.errors}`); await t.ctx.close();
   }
 
