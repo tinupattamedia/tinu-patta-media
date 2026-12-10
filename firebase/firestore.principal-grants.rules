@@ -1,0 +1,386 @@
+rules_version = '2';
+// DRAF — Aturan Firestore Portal OSC + grant principal per case (Issue #7)
+// TIDAK dipublikasikan ke Firebase. Hanya untuk uji emulator sintetis
+// (firebase/test/principal-grants.test.mjs). Aturan produksi tetap firebase/firestore.rules.
+// Dasar: acceptance S01–S44 ChatGPT (#7: 5618aa1, 7370347354, 7403493018 / OSC-DT-ADD-007-02).
+// Desain: docs/claude/PRINCIPAL-GRANTS-DESIGN.md
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Helpers ----------
+    function signedIn() { return request.auth != null; }
+    function verified() {
+      return signedIn() && request.auth.token.email_verified == true;
+    }
+    // R2 (#7 review 7455316521 butir 2/3): admin bukan email hardcoded.
+    // Klaim terkelola (Admin SDK) + dokumen hidup admins/{uid}.active: pencabutan admin langsung berlaku
+    // walau token lama masih membawa klaim (klaim saja bisa basi ±1 jam).
+    function isAdmin() {
+      return verified()
+        && request.auth.token.get('oscAdmin', false) == true
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('active', false) == true;
+    }
+    // Penerbit grant tepercaya (selaras PR #27): identitas layanan backend yang login dengan custom token
+    // (createCustomToken di backend). Admin web (login Google/email) TIDAK bisa menerbitkan/mencabut grant
+    // atau menulis riwayat/proyeksi. Admin SDK sendiri melewati rules; jalur ini dipakai bila backend
+    // memakai SDK klien agar validasi rules tetap berlaku sebagai pertahanan berlapis.
+    // R3 (review 7477803319 butir 2): kill switch darurat penerbit. Dokumen hidup issuers/{uid}.active
+    // dibaca pada setiap operasi, sehingga token penerbit lama (≤1 jam) langsung ditolak setelah
+    // dinonaktifkan lewat Admin SDK, tanpa menunggu token kedaluwarsa.
+    function isIssuer() {
+      return signedIn()
+        && request.auth.uid == 'svc-osc-grant-issuer'
+        && request.auth.token.firebase.sign_in_provider == 'custom'
+        && request.auth.token.get('oscGrantIssuer', false) == true
+        && get(/databases/$(database)/documents/issuers/$(request.auth.uid)).data.get('active', false) == true;
+    }
+    function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function isRole(r) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && me().role == r;
+    }
+    function unchanged(f) { return !request.resource.data.diff(resource.data).affectedKeys().hasAny(f); }
+    function onlyKeys(k) { return request.resource.data.keys().hasOnly(k); }
+    function str(f, max) {
+      return !(f in request.resource.data)
+        || (request.resource.data[f] is string && request.resource.data[f].size() <= max);
+    }
+
+    // ---------- Akun pengguna ----------
+    match /users/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow create: if signedIn() && request.auth.uid == uid
+        && onlyKeys(['role','name','email','phone','company','country','consent','consentAt','createdAt','lang'])
+        && request.resource.data.role in ['crew', 'principal']
+        && request.resource.data.consent == true
+        && request.resource.data.email == request.auth.token.email
+        && str('name', 120) && str('phone', 40) && str('company', 160) && str('country', 80) && str('lang', 5);
+      allow update: if isAdmin()
+        || (signedIn() && request.auth.uid == uid
+            && unchanged(['role', 'approved', 'email', 'consent', 'consentAt', 'createdAt'])
+            && onlyKeys(['role','name','email','phone','company','country','consent','consentAt','createdAt','lang','approved'])
+            && str('name', 120) && str('phone', 40) && str('company', 160) && str('country', 80));
+      // Hak penghapusan data (UU PDP No. 27/2022): pemilik akun boleh menghapus profilnya sendiri
+      allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid);
+    }
+
+    // ---------- Profil calon crew ----------
+    match /crews/{uid} {
+      function crewKeys() {
+        return onlyKeys(['name','email','phone','status','sharedWith','createdAt','updatedAt','adminNote',
+                         'position','dept','expYears','lastVessel','availableFrom','certs','notes']);
+      }
+      // Tanpa fallback sharedWith (S15/S41): principal hanya membaca proyeksi per case.
+      allow read: if isAdmin()
+        || (signedIn() && request.auth.uid == uid);
+      allow create: if signedIn() && request.auth.uid == uid && isRole('crew')
+        && crewKeys()
+        && request.resource.data.status == 'baru'
+        && request.resource.data.sharedWith == []
+        && !('adminNote' in request.resource.data);
+      allow update: if isAdmin()
+        || (signedIn() && request.auth.uid == uid
+            && unchanged(['status', 'sharedWith', 'adminNote'])
+            && crewKeys()
+            && str('notes', 2000) && str('position', 120) && str('lastVessel', 160) && str('phone', 40)
+            && (!('certs' in request.resource.data) || (request.resource.data.certs is list && request.resource.data.certs.size() <= 40)));
+      allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid);
+
+      // Dokumen crew (CV, sertifikat) — file kecil sebagai data URL
+      match /files/{fileId} {
+        allow read: if isAdmin()
+          || (signedIn() && request.auth.uid == uid);
+        allow create: if signedIn() && request.auth.uid == uid
+          && onlyKeys(['name','type','size','data','createdAt'])
+          && request.resource.data.type in ['application/pdf','image/jpeg','image/png','image/webp']
+          && request.resource.data.data is string
+          && request.resource.data.data.size() < 900000
+          && request.resource.data.data.matches('^data:(application/pdf|image/(jpeg|png|webp));base64,.*')
+          && str('name', 200);
+        allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid);
+        allow update: if false;
+      }
+
+      // ---------- Grant principal per case (DRAF #7) ----------
+      // Grant = metadata administratif privat (admin saja). Principal hanya membaca
+      // proyeksi case-scoped di bawahnya, dan hanya bila grant + keputusan + case + config sah.
+      match /principalGrants/{principalUid}/cases/{caseId} {
+        allow read: if isAdmin() || isIssuer();                     // S42
+        allow create: if isIssuer() && grantWriteOk(uid, principalUid, caseId);
+        allow update: if isIssuer()
+          && (revokeOnly() || (reauthOk() && grantWriteOk(uid, principalUid, caseId)));  // S24/S39
+        allow delete: if false;                                     // riwayat tidak dihapus
+
+        // Riwayat keputusan immutable; snapshot identik dengan grant pada batch yang sama
+        match /history/{decisionRef} {
+          allow read: if isAdmin() || isIssuer();
+          allow create: if isIssuer()
+            && getAfter(grantPath(uid, principalUid, caseId)).data.decisionRef == decisionRef
+            && request.resource.data == getAfter(grantPath(uid, principalUid, caseId)).data;
+          allow update, delete: if false;
+        }
+
+        // Proyeksi profil minimal (addendum 7370347354 §1)
+        match /profile/{docId} {
+          allow get: if isAdmin()
+            || (docId == 'current' && caseAccess(uid, principalUid, caseId)
+                && grantOf(uid, principalUid, caseId).profileAllowed == true);   // S26
+          allow list: if isAdmin();                                  // S07/S41
+          allow create, update: if isIssuer() && docId == 'current' && validProfile();  // S17–S19, S23
+          allow delete: if isIssuer();
+        }
+
+        // Manifest: daftar fileId yang boleh dibaca principal pada case ini (tanpa metadata keputusan)
+        match /manifest/{docId} {
+          allow get: if isAdmin() || (docId == 'current' && caseAccess(uid, principalUid, caseId));
+          allow list: if isAdmin();
+          allow create, update: if isIssuer() && docId == 'current'
+            && request.resource.data.keys().hasOnly(['schemaVersion', 'profileAllowed', 'fileIds', 'updatedAt'])
+            && request.resource.data.keys().hasAll(['schemaVersion', 'profileAllowed', 'fileIds', 'updatedAt'])
+            && request.resource.data.schemaVersion == 1
+            && request.resource.data.profileAllowed == getAfter(grantPath(uid, principalUid, caseId)).data.profileAllowed
+            && request.resource.data.fileIds == getAfter(grantPath(uid, principalUid, caseId)).data.fileIds
+            && request.resource.data.updatedAt == request.time;
+          allow delete: if isIssuer();
+        }
+
+        // Metadata file case-scoped; fileId eksplisit + versi terikat grant (S04, S09, S27, S40).
+        // R3 (review 7477803319 butir 1): proyeksi ini METADATA SAJA — tanpa isi berkas, path Storage,
+        // atau URL. Isi berkas hanya dikirim lewat proxy backend teraudit (#27): audit ditulis lebih dulu,
+        // gagal audit = tolak. Tidak ada jalur baca langsung isi berkas oleh principal.
+        match /files/{fileId} {
+          allow get: if isAdmin()
+            || (caseAccess(uid, principalUid, caseId)
+                && fileId in grantOf(uid, principalUid, caseId).fileIds
+                && resource.data.version == grantOf(uid, principalUid, caseId).fileVersions[fileId]);
+          allow list: if isAdmin();
+          allow create, update: if isIssuer() && validProjFile(fileId);
+          allow delete: if isIssuer();
+        }
+      }
+    }
+
+    // ---------- Register keputusan otorisasi (privat; ditulis backend tepercaya saja) ----------
+    match /authorizationDecisions/{decisionRef} {
+      allow read: if isAdmin();                                     // S42
+      allow write: if false;                                        // S33: alokasi DEC via transaksi tepercaya
+    }
+
+    // ---------- Register case (ditulis backend tepercaya saja) ----------
+    match /cases/{caseId} {
+      // Principal boleh melihat metadata case miliknya (tanpa metadata keputusan) untuk navigasi.
+      allow read: if isAdmin()
+        || (verified() && isRole('principal') && me().approved == true
+            && resource.data.principalUid == request.auth.uid);
+      allow write: if false;
+    }
+
+    // ---------- Status penerbit hidup / kill switch (ditulis Admin SDK saja) — R3 ----------
+    match /issuers/{uid} {
+      allow read, write: if false;
+    }
+
+    // ---------- Daftar admin hidup (ditulis Admin SDK saja) ----------
+    match /admins/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // ---------- Konfigurasi grant berversi (terkunci) ----------
+    match /config/{id} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // ---------- Helper grant (DRAF #7) ----------
+    function purposes() {
+      return ['CREW_SCREENING', 'CERT_VERIFICATION', 'CLIENT_INTERVIEW',
+              'CREW_PLACEMENT', 'CONTRACT_EXECUTION', 'REGULATORY_COMPLIANCE'];
+    }
+    // Batas maksimum per purpose (OSC-DT-ADD-007-02 §B). Purpose tak dikenal = 0 = tolak.
+    function maxDur(p) {
+      return duration.value({'CREW_SCREENING': 14, 'CERT_VERIFICATION': 7, 'CLIENT_INTERVIEW': 14,
+                             'CREW_PLACEMENT': 30, 'CONTRACT_EXECUTION': 90,
+                             'REGULATORY_COMPLIANCE': 30}.get(p, 0) * 86400, 's');
+    }
+    function isUuid(s) {
+      return s is string && s.matches('^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$');
+    }
+    function validDecisionRef(s) {
+      return s is string && s.matches('^DEC-[0-9]{4}-[0-9]{4}$') && !s.matches('^DEC-[0-9]{4}-0000$');
+    }
+    function grantPath(c, p, k) {
+      return /databases/$(database)/documents/crews/$(c)/principalGrants/$(p)/cases/$(k);
+    }
+    function grantOf(c, p, k) { return get(grantPath(c, p, k)).data; }
+    function configOk() {
+      let cfg = get(/databases/$(database)/documents/config/principalGrants).data;
+      return cfg.approved == true && cfg.version == 1;              // S37: hilang/tidak sah = tolak
+    }
+    function grantValid(g) {
+      return g.schemaVersion == 1
+        && g.status == 'active'
+        && g.purpose in purposes()
+        && g.purposeVersion is int
+        && validDecisionRef(g.decisionRef)
+        && g.issuedAt is timestamp && g.expiresAt is timestamp
+        && g.issuedAt < g.expiresAt
+        && g.expiresAt <= g.issuedAt + maxDur(g.purpose)
+        && request.time < g.expiresAt;                              // S36: waktu server
+    }
+    function decisionMatches(d, g, c, p, k) {
+      return d.status == 'active'
+        && d.principalUid == p && d.crewUid == c && d.caseId == k
+        && d.purpose == g.purpose && d.purposeVersion == g.purposeVersion
+        && d.legalBasisCode is string && d.legalBasisCode == g.legalBasisCode
+        && d.noticeVersion == g.noticeVersion
+        && d.profileAllowed == g.profileAllowed
+        && d.fileIds == g.fileIds && d.fileVersions == g.fileVersions
+        && d.approverUid is string && d.approvedAt is timestamp
+        && d.expiresAt is timestamp && g.expiresAt <= d.expiresAt
+        && request.time < d.expiresAt;
+    }
+    function caseMatches(cs, g, c, p) {
+      return cs.status == 'open'
+        && cs.principalUid == p && cs.crewUid == c
+        && cs.purpose == g.purpose
+        && cs.needEndsAt is timestamp && g.expiresAt <= cs.needEndsAt
+        && request.time < cs.needEndsAt;
+    }
+    // Akses principal ke proyeksi case: 5 dokumen dibaca (users, config, grant, keputusan, case) — S43.
+    // Semua pemeriksaan approval/grant/keputusan/case dibaca HIDUP; tidak memakai custom claims (bisa basi).
+    // isAdmin() tidak menambah lookup untuk principal karena klaim oscAdmin diperiksa sebelum get(admins).
+    function caseAccess(c, p, k) {
+      return verified() && request.auth.uid == p
+        && isUuid(k)
+        && isRole('principal') && me().approved == true
+        && configOk()
+        && grantValid(grantOf(c, p, k))
+        && decisionMatches(get(/databases/$(database)/documents/authorizationDecisions/$(grantOf(c, p, k).decisionRef)).data,
+                           grantOf(c, p, k), c, p, k)
+        && caseMatches(get(/databases/$(database)/documents/cases/$(k)).data, grantOf(c, p, k), c, p);
+    }
+    function grantKeys() {
+      return ['schemaVersion', 'status', 'purpose', 'purposeVersion', 'decisionRef', 'legalBasisCode',
+              'noticeVersion', 'issuedAt', 'expiresAt', 'profileAllowed', 'fileIds', 'fileVersions'];
+    }
+    // Aktivasi/otorisasi ulang oleh penerbit tepercaya (S20, S21, S28, S31–S35)
+    function grantWriteOk(c, p, k) {
+      let n = request.resource.data;
+      return n.keys().hasOnly(grantKeys()) && n.keys().hasAll(grantKeys())
+        && isUuid(k)
+        && n.schemaVersion == 1 && n.status == 'active'
+        && n.purpose in purposes()
+        && n.purposeVersion is int && n.purposeVersion >= 1
+        && validDecisionRef(n.decisionRef)
+        && n.legalBasisCode is string && n.legalBasisCode.matches('^[A-Z][A-Z0-9_]{1,39}$')
+        && n.noticeVersion is string && n.noticeVersion.matches('^v[0-9]{1,3}[.][0-9]{1,3}$')
+        && n.issuedAt == request.time                               // S34: issuedAt = waktu server
+        && n.expiresAt is timestamp && n.expiresAt > request.time
+        && n.expiresAt <= request.time + maxDur(n.purpose)          // S35
+        && n.profileAllowed is bool
+        && n.fileIds is list && n.fileIds.size() <= 20
+        && n.fileVersions is map && n.fileVersions.size() == n.fileIds.size()
+        && n.fileVersions.keys().hasOnly(n.fileIds)
+        && configOk()
+        && decisionMatches(get(/databases/$(database)/documents/authorizationDecisions/$(n.decisionRef)).data, n, c, p, k)
+        && caseMatches(get(/databases/$(database)/documents/cases/$(k)).data, n, c, p)
+        // R3 (butir 3): anti-replay. Riwayat untuk decisionRef ini harus BELUM ada sebelum batch
+        // (A → B → A ditolak) dan dibuat dalam batch yang sama.
+        && !exists(/databases/$(database)/documents/crews/$(c)/principalGrants/$(p)/cases/$(k)/history/$(n.decisionRef))
+        && existsAfter(/databases/$(database)/documents/crews/$(c)/principalGrants/$(p)/cases/$(k)/history/$(n.decisionRef));
+    }
+    // Pencabutan: hanya status active → revoked + revokedAt waktu server
+    function revokeOnly() {
+      return resource.data.status == 'active'
+        && request.resource.data.status == 'revoked'
+        && request.resource.data.revokedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'revokedAt']);
+    }
+    // Otorisasi ulang: wajib decisionRef baru; purpose case tidak boleh berubah (case baru bila berubah)
+    // R3 (butir 3): keputusan harus segar — disetujui SETELAH grant yang sedang berlaku diterbitkan.
+    function reauthOk() {
+      return request.resource.data.decisionRef != resource.data.decisionRef
+        && request.resource.data.purpose == resource.data.purpose
+        && get(/databases/$(database)/documents/authorizationDecisions/$(request.resource.data.decisionRef)).data.approvedAt
+             > resource.data.issuedAt;
+    }
+    function validCert(x) {
+      return x is map
+        && x.keys().hasOnly(['certificateCode', 'verificationStatus', 'validityStatus'])
+        && x.keys().hasAll(['certificateCode', 'verificationStatus', 'validityStatus'])
+        && x.certificateCode is string && x.certificateCode.matches('^[A-Z][A-Z0-9_]{1,23}$')
+        && x.verificationStatus in ['UNVERIFIED', 'VERIFIED', 'REJECTED']
+        && x.validityStatus in ['VALID', 'EXPIRED', 'UNKNOWN'];
+    }
+    function certAt(l, i) { return l.size() <= i || validCert(l[i]); }
+    function profileKeys() {
+      return ['schemaVersion', 'positionCode', 'departmentCode', 'experienceBand',
+              'lastVesselType', 'availableFrom', 'certifications', 'updatedAt'];
+    }
+    function validProfile() {
+      let x = request.resource.data;
+      return x.keys().hasOnly(profileKeys())                        // S17, S19 (allowlist)
+        && x.keys().hasAll(['schemaVersion', 'positionCode', 'departmentCode', 'experienceBand', 'certifications', 'updatedAt'])
+        && x.schemaVersion == 1
+        && x.positionCode is string && x.positionCode.matches('^[A-Z][A-Z0-9_]{1,23}$')
+        && x.departmentCode is string && x.departmentCode.matches('^[A-Z][A-Z0-9_]{1,23}$')
+        && x.experienceBand in ['LT1', 'Y1_3', 'Y3_5', 'Y5_10', 'GE10', 'UNKNOWN']
+        && (!('lastVesselType' in x) || (x.lastVesselType is string && x.lastVesselType.matches('^[A-Z][A-Z0-9_]{1,31}$')))
+        && (!('availableFrom' in x) || (x.availableFrom is string && x.availableFrom.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')))
+        && x.certifications is list && x.certifications.size() <= 10
+        && certAt(x.certifications, 0) && certAt(x.certifications, 1) && certAt(x.certifications, 2)
+        && certAt(x.certifications, 3) && certAt(x.certifications, 4) && certAt(x.certifications, 5)
+        && certAt(x.certifications, 6) && certAt(x.certifications, 7) && certAt(x.certifications, 8)
+        && certAt(x.certifications, 9)
+        && x.updatedAt == request.time;
+    }
+    // R3: metadata saja. Field 'data' (isi base64), storagePath, url, downloadUrl dll. ditolak oleh allowlist.
+    function validProjFile(fileId) {
+      let f = request.resource.data;
+      return f.keys().hasOnly(['fileId', 'version', 'type', 'size', 'updatedAt'])
+        && f.keys().hasAll(['fileId', 'version', 'type', 'size', 'updatedAt'])
+        && f.fileId == fileId && fileId.matches('^[A-Z][A-Z0-9-]{1,39}$')
+        && f.version is int && f.version >= 1
+        && f.type in ['application/pdf', 'image/jpeg', 'image/png', 'image/webp']
+        && f.size is int && f.size >= 1 && f.size <= 10485760
+        && f.updatedAt == request.time;
+    }
+
+    // ---------- Permintaan crew dari principal ----------
+    match /requests/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.principalUid == request.auth.uid);
+      // Principal wajib email terverifikasi untuk mencegah permintaan palsu/spam
+      allow create: if verified() && isRole('principal')
+        && onlyKeys(['principalUid','principalName','email','phone','vessel','rank','qty','joinDate','salary','notes','status','createdAt'])
+        && request.resource.data.principalUid == request.auth.uid
+        && request.resource.data.status == 'baru'
+        && request.resource.data.qty is int && request.resource.data.qty >= 1 && request.resource.data.qty <= 500
+        && str('vessel', 160) && str('rank', 120) && str('salary', 80) && str('notes', 2000);
+      allow update: if isAdmin();
+      allow delete: if isAdmin() || (signedIn() && resource.data.principalUid == request.auth.uid && resource.data.status == 'baru');
+    }
+
+    // ---------- Jadwal interview (Google Meet) ----------
+    match /interviews/{id} {
+      allow read: if isAdmin()
+        || (signedIn() && (resource.data.crewUid == request.auth.uid || resource.data.principalUid == request.auth.uid));
+      allow write: if isAdmin();
+    }
+
+    // ---------- Tagihan ----------
+    match /invoices/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.principalUid == request.auth.uid);
+      allow write: if isAdmin()
+        && (!('payLink' in request.resource.data) || request.resource.data.payLink == ''
+            || request.resource.data.payLink.matches('^https://(app|app\\.sandbox)\\.midtrans\\.com/.*'));
+      allow delete: if isAdmin();
+    }
+
+    // Semua koleksi lain tertutup
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
