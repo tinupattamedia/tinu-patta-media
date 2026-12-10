@@ -24,7 +24,8 @@ env:
   # (HTML /shore-based/ berubah, consent.js tidak, sehingga ?v tetap 20261203). 20261206-kbli = teks legalitas KBLI 78200 di /shore-based/ (#8).
   # 20261209-pverify = UX verifikasi email principal di /portal/ (#33).
   # 20261210-paythreshold = skema bayar: >= Rp100 juta transfer langsung, Midtrans < Rp100 juta (beranda + portal).
-  RELEASE_MANIFEST: '20261210-paythreshold'
+  # 20261210-fxour = instruksi biaya bank OUR & selisih kurs ditanggung pengirim (portal).
+  RELEASE_MANIFEST: '20261210-fxour'
 jobs:
   consent:
     runs-on: ubuntu-latest
