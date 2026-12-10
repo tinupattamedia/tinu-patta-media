@@ -35,7 +35,7 @@ const FB = {
     window.__writes=[]; let n=0;
     export function getFirestore(){return {}}
     export function doc(db,...a){ if(db&&db.col&&!a.length) return {col:db.col,id:'auto'+(++n)}; const p=a.join('/').split('/');return {col:p[0],id:p[1]}}
-    export function writeBatch(){const ops=[];return {set(r,v){ops.push([r,v])},async commit(){for(const [r,v] of ops){(S[r.col]=S[r.col]||{})[r.id]=v;window.__writes.push({op:'batch',col:r.col,id:r.id,v})}}}}
+    export function writeBatch(){const ops=[];return {set(r,v){ops.push(['set',r,v])},update(r,v){ops.push(['update',r,v])},async commit(){for(const [k,r,v] of ops){(S[r.col]=S[r.col]||{}); S[r.col][r.id]=k==='update'?Object.assign(S[r.col][r.id]||{},v):v; window.__writes.push({op:'batch-'+k,col:r.col,id:r.id,v})}}}}
     export function collection(db,c){return {col:c}} export function query(c){return c} export function where(){return {}}
     const snap=c=>{const docs=Object.entries(S[c.col]||{}).map(([id,v])=>({id,data:()=>v}));return {docs,forEach:f=>docs.forEach(f),empty:!docs.length,size:docs.length}};
     export async function getDocs(c){return snap(c)}
@@ -120,32 +120,50 @@ const ok = (c, m) => { if (c) { pass++; console.log('  ok:', m); } else { fail++
     ok(t.errors.length === 0, `admin tanpa error JS ${t.errors}`); await t.ctx.close();
   }
 
-  console.log('D. Registri rekening & verifikasi lunas');
+  console.log('D. Registri rekening, verifikasi lunas, jurnal');
   {
     const t = await open('?admin=1');
     await t.page.locator('[data-tab=inv]').waitFor({ timeout: 5000 }); await t.page.locator('[data-tab=inv]').click();
     await t.page.locator('#acf').waitFor({ timeout: 5000 });
+    let answers = [], k2 = 0, confirmOk = true;
+    t.page.removeAllListeners('dialog');
+    t.page.on('dialog', d => d.type() === 'prompt' ? d.accept(answers[k2++]) : (d.type() === 'confirm' ? (confirmOk ? d.accept() : d.dismiss()) : d.accept()));
+    const W = () => t.page.evaluate(() => window.__writes);
     await t.page.fill('#a_b', 'BANK BARU'); await t.page.fill('#a_n', 'abc123');
     await t.page.locator('#acf button[type=submit]').click(); await t.page.waitForTimeout(300);
-    ok(/hanya angka/.test(await t.page.locator('#acm').textContent()) && (await t.page.evaluate(() => window.__writes.length)) === 0, 'nomor rekening tidak valid → ditolak');
+    ok(/hanya angka/.test(await t.page.locator('#acm').textContent()) && (await W()).length === 0, 'nomor rekening tidak valid → ditolak');
     await t.page.fill('#a_n', '123-456-7890');
+    confirmOk = false; await t.page.locator('#acf button[type=submit]').click(); await t.page.waitForTimeout(300);
+    ok((await W()).length === 0, 'kepemilikan belum diverifikasi → rekening tidak disimpan');
+    confirmOk = true; answers = ['pendek']; k2 = 0;
+    await t.page.locator('#acf button[type=submit]').click(); await t.page.waitForTimeout(300);
+    ok((await W()).length === 0, 'catatan verifikasi terlalu pendek → tidak disimpan');
+    answers = ['Rekening koran sintetis dicek 10/12/2026']; k2 = 0;
     await t.page.locator('#acf button[type=submit]').click(); await t.page.waitForTimeout(500);
-    const w = await t.page.evaluate(() => window.__writes);
-    const log = w.find(x => x.col === 'payAccountsLog'), acc = w.find(x => x.col === 'payAccounts');
-    ok(w.length === 2 && w.every(x => x.op === 'batch') && log && acc, 'registri: rekening + log audit ditulis dalam satu batch');
-    ok(acc && acc.v.holder === 'PT Osher Samudra Crewing' && acc.v.logId === log.id && log.v.accountId === acc.id && log.v.number === '123-456-7890', 'registri: atas nama PT, terhubung ke log');
+    let w = await W(); const log = w.find(x => x.col === 'payAccountsLog'), acc = w.find(x => x.col === 'payAccounts');
+    ok(w.length === 2 && log && acc && acc.v.logId === log.id && log.v.accountId === acc.id, 'registri: rekening + log audit dalam satu batch, saling terikat');
+    ok(acc.v.holder === 'PT Osher Samudra Crewing' && acc.v.ownershipVerified === true && /Rekening koran/.test(acc.v.ownershipNote) && log.v.ownershipVerified === true, 'registri: atas nama PT + verifikasi kepemilikan tercatat');
     await t.page.locator('[data-tab=inv]').waitFor({ timeout: 5000 });
-    // Tandai lunas tagihan besar: jumlah tidak cocok → tidak ditulis
-    const answers = ['TRX-SINTETIS-01', '2026-12-10', '1.400.000.000'];
-    let k2 = 0; t.page.removeAllListeners('dialog');
-    t.page.on('dialog', d => d.type() === 'prompt' ? d.accept(answers[k2++]) : d.accept());
-    const before = (await t.page.evaluate(() => window.__writes.length));
+    // Lunas: jumlah tidak cocok → tidak ditulis
+    let before = (await W()).length; answers = ['TRX sintetis 01', '2026-12-10', '1.400.000.000']; k2 = 0;
     await t.page.locator('tr', { hasText: 'Tagihan besar' }).first().locator('[data-paid]').click(); await t.page.waitForTimeout(500);
-    ok((await t.page.evaluate(() => window.__writes.length)) === before, 'lunas: jumlah masuk ≠ tagihan → tidak ditandai lunas');
-    answers[2] = '1.500.000.000'; k2 = 0;
-    await t.page.locator('tr', { hasText: 'Tagihan besar' }).first().locator('[data-paid]').click(); await t.page.waitForTimeout(500);
-    const u = (await t.page.evaluate(() => window.__writes)).slice(-1)[0];
-    ok(u && u.op === 'update' && u.id === 'big' && u.v.status === 'paid' && u.v.bankRef === 'TRX-SINTETIS-01' && u.v.creditDate === '2026-12-10' && u.v.receivedAmount === 1500000000 && u.v.verifiedBy === 'tinupatta@gmail.com', 'lunas: bukti kredit rekening + verifiedBy tersimpan');
+    ok((await W()).length === before, 'lunas: jumlah masuk ≠ tagihan → tidak ditandai lunas');
+    answers = ['TRX sintetis 01', '2026-12-10', '1.500.000.000']; k2 = 0;
+    await t.page.locator('tr', { hasText: 'Tagihan besar' }).first().locator('[data-paid]').click(); await t.page.waitForTimeout(600);
+    w = (await W()).slice(before);
+    const j = w.find(x => x.col === 'invoiceJournal'), bc = w.find(x => x.col === 'bankCredits'), u = w.find(x => x.col === 'invoices');
+    ok(w.length === 3 && j && bc && u && w.every(x => x.op.startsWith('batch')), 'lunas: jurnal + klaim referensi bank + tagihan dalam satu batch');
+    ok(j.v.action === 'paid' && j.v.invoiceId === 'big' && bc.id === 'TRX-SINTETIS-01' && bc.v.journalId === j.id, 'lunas: jurnal paid dan referensi bank sekali pakai (TRX-SINTETIS-01)');
+    ok(u.v.status === 'paid' && u.v.bankRefKey === 'TRX-SINTETIS-01' && u.v.receivedAmount === 1500000000 && u.v.verifiedBy === 'tinupatta@gmail.com' && u.v.journalId === j.id, 'lunas: bukti kredit + verifiedBy + journalId tersimpan');
+    // Pembatalan lunas: wajib alasan, tercatat di jurnal, bukti lama tidak dihapus
+    await t.page.locator('[data-tab=inv]').click(); await t.page.locator('#ilist').waitFor({ timeout: 5000 });
+    before = (await W()).length; answers = ['x']; k2 = 0;
+    await t.page.locator('tr', { hasText: 'Tagihan besar' }).first().locator('[data-unpaid]').click(); await t.page.waitForTimeout(400);
+    ok((await W()).length === before, 'batal lunas: alasan terlalu pendek → tidak ditulis');
+    answers = ['Referensi salah input']; k2 = 0;
+    await t.page.locator('tr', { hasText: 'Tagihan besar' }).first().locator('[data-unpaid]').click(); await t.page.waitForTimeout(600);
+    w = (await W()).slice(before); const jr = w.find(x => x.col === 'invoiceJournal'), ur = w.find(x => x.col === 'invoices');
+    ok(w.length === 2 && jr && jr.v.action === 'reverse' && jr.v.reason === 'Referensi salah input' && ur.v.status === 'unpaid' && ur.v.journalId === jr.id && !('bankRef' in ur.v), 'batal lunas: jurnal reverse + alasan; bukti lama tidak diubah');
     ok(t.errors.length === 0, `registri tanpa error JS ${t.errors}`); await t.ctx.close();
   }
 
@@ -155,7 +173,7 @@ const ok = (c, m) => { if (c) { pass++; console.log('  ok:', m); } else { fail++
     ok(/Tagihan di bawah Rp100 juta dapat dibayar online melalui Midtrans/.test(src) && /Rp100 juta ke atas dibayar melalui transfer bank langsung/.test(src), 'teks cara bayar ID');
     ok(/Invoices below Rp100 million can be paid online through Midtrans/.test(src) && /direct bank transfer to the official PT Osher Samudra Crewing account/.test(src), 'teks cara bayar EN');
     const rules = fs.readFileSync(path.join(ROOT, 'firebase/firestore.rules'), 'utf8');
-    ok(/d\.amount < 100000000/.test(rules) && /okDest/.test(rules) && /verifiedBy == request\.auth\.token\.email/.test(rules), 'aturan Firestore menegakkan batas, registri rekening, dan verifikasi lunas');
+    ok(/d\.amount < 100000000/.test(rules) && /okDestIssue/.test(rules) && /invoiceJournal/.test(rules) && /bankCredits/.test(rules) && /ownershipVerified/.test(rules), 'aturan Firestore menegakkan batas, registri, jurnal, anti-replay, kepemilikan');
   }
 
   await browser.close(); server.close();
