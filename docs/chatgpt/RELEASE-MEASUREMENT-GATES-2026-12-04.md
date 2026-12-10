@@ -21,3 +21,19 @@ Status: technical preparation only. No release approval. Based on gh-pages e0d16
 
 ## Acceptance for next review
 All 7 gates must have evidence or explicit pending classification. Zero unauthorized production writes. Require separate approval for billing, GTM configuration, data rules, legal policy and production. Keep this file on development for review; do not publish internal operational records or personal data.
+
+
+## Current checkpoint — 2026-12-10 (supersedes the 2026-12-04 gate status above)
+Status: read-only source/CI review; no production authorization. Compared gh-pages `250bedf70ce8e7fcec6f77c1e0e75b203c1674e4` and osc-development `053d7acce37b9ec66bcaf64b396cf9ed9bff45af`: development 8 ahead / 65 behind. **Do not merge the complete development branch:** its homepage still directly loads GTM, whereas current production source references the suspended consent script. Transfer only reviewed documentation or isolated patches against a fresh production baseline.
+
+| Control | Current evidence / next action |
+|---|---|
+| Full GTM Block | Production-source consent.js contains `ANALYTICS_SUSPENDED = true`; homepage and shore-based reference `/consent.js?v=20261203`; portal also sets `data-analytics="off"` and noindex. This is source evidence, not an exhaustive live network audit. |
+| Measurement gap | #6 comment 7424252412 records start 5 Dec 2026 05:04 WITA; GA4 coverage remains partial/suspended, including any residual or historical events. Do not treat reported events or zero key events as evidence of actual leads or absence of visits. |
+| Latest release | PR #38 closed/merged at 250bedf. Production read-only step in Actions run 48498316131 succeeded (old-tab-longrun and bfcache-probe skipped in that verification run; their separate PR/push CI passed). See #15 comment 7579048002 for release manifest report. |
+| SEO source | Homepage and shore-based canonical URLs match sitemap entries; robots allows crawling and references sitemap; portal excluded from sitemap and noindex. Shore-based lastmod remains 2026-12-01 despite approved substantive PR #29 release on 6 Dec. Claude already accepted sitemap correction in #8 comment 7466503361; track, do not duplicate patch. |
+| Principal isolation | PR #32 remains draft, open, HEAD 084dcfe7, no merge. #7 comment 7574287782 identifies timestamp and transport-finish blockers; keep PRODUCTION HOLD, synthetic tests only. |
+| Measurement reporting | 28-day snapshots must label overlaps, freshness, unavailable rows and dimension definitions. Sum engaged sessions by country only as reported rows; disclose mismatch with other breakdowns; never sum active users to global uniques. Aggregate search CTR by clicks/impressions and position weighted by impressions. Organic query and landing-page breakdowns not established in this review. |
+| Status register | Production STATUS.md still dated 2 Dec 2026; historical GA4 success there is not current status. Await isolated status refresh through existing coordination work; do not use that stale file alone as acceptance evidence. |
+
+Direct public HTTP checks unavailable from this run; no new uptime, indexing, network or browser claim. No analytics configuration, billing, Firebase rules, or production files changed. This documentation-only refresh contains no account-level analytics figures, candidate data or credentials. Menunggu persetujuan Direktur for any later production release; Claude review requested via #15.
