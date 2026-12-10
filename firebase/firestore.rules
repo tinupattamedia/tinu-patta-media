@@ -104,13 +104,154 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // ---------- Rekening resmi OSC (registri; nomor TIDAK disimpan di repo) ----------
+    // Hanya admin (Direktur). Setiap tulis rekening wajib berpasangan dengan SATU entri payAccountsLog dalam batch yang
+    // sama (saling mengikat), log tidak dapat diubah/dihapus. Rekening hanya boleh AKTIF bila Direktur menyatakan sudah
+    // memverifikasi kepemilikan di bank (ownershipVerified + catatan dokumen bank) — pernyataan operator, bukan bukti bank.
+    function pa(id) { return /databases/$(database)/documents/payAccounts/$(id); }
+    function pal(id) { return /databases/$(database)/documents/payAccountsLog/$(id); }
+    match /payAccounts/{id} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['bank','number','holder','active','note','updatedAt','updatedBy','logId','ownershipVerified','ownershipNote'])
+        && request.resource.data.bank is string && request.resource.data.bank.size() > 0 && request.resource.data.bank.size() <= 60
+        && request.resource.data.number is string && request.resource.data.number.matches('^[0-9][0-9 .-]{5,33}$')
+        && request.resource.data.holder == 'PT Osher Samudra Crewing'
+        && request.resource.data.active is bool
+        && (request.resource.data.active == false
+            || (request.resource.data.ownershipVerified == true
+                && request.resource.data.ownershipNote is string && request.resource.data.ownershipNote.size() >= 10
+                && request.resource.data.ownershipNote.size() <= 200))
+        && str('note', 200)
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.token.email
+        && request.resource.data.logId is string
+        // Entri log WAJIB baru di batch ini (tidak boleh memakai ulang log lama) dan isinya sama dengan perubahan ini.
+        && !exists(pal(request.resource.data.logId))
+        && existsAfter(pal(request.resource.data.logId))
+        && getAfter(pal(request.resource.data.logId)).data.accountId == id
+        && getAfter(pal(request.resource.data.logId)).data.at == request.time
+        && getAfter(pal(request.resource.data.logId)).data.by == request.auth.token.email
+        && getAfter(pal(request.resource.data.logId)).data.action == (resource == null ? 'create' : 'update')
+        && getAfter(pal(request.resource.data.logId)).data.bank == request.resource.data.bank
+        && getAfter(pal(request.resource.data.logId)).data.number == request.resource.data.number
+        && getAfter(pal(request.resource.data.logId)).data.active == request.resource.data.active
+        && getAfter(pal(request.resource.data.logId)).data.ownershipVerified == request.resource.data.get('ownershipVerified', false);
+      allow delete: if false;
+    }
+    match /payAccountsLog/{id} {
+      allow read: if isAdmin();
+      // Tidak bisa berdiri sendiri: rekening yang dirujuk HARUS ditulis di batch yang sama dengan logId == id dan isi sama.
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['accountId','action','bank','number','active','ownershipVerified','at','by'])
+        && request.resource.data.at == request.time && request.resource.data.by == request.auth.token.email
+        && request.resource.data.accountId is string
+        && request.resource.data.action == (exists(pa(request.resource.data.accountId)) ? 'update' : 'create')
+        && existsAfter(pa(request.resource.data.accountId))
+        && getAfter(pa(request.resource.data.accountId)).data.logId == id
+        && getAfter(pa(request.resource.data.accountId)).data.updatedAt == request.time
+        && getAfter(pa(request.resource.data.accountId)).data.bank == request.resource.data.bank
+        && getAfter(pa(request.resource.data.accountId)).data.number == request.resource.data.number
+        && getAfter(pa(request.resource.data.accountId)).data.active == request.resource.data.active
+        && getAfter(pa(request.resource.data.accountId)).data.get('ownershipVerified', false) == request.resource.data.ownershipVerified;
+      allow update, delete: if false;
+    }
+
     // ---------- Tagihan ----------
+    // Skema pembayaran (Direktur, 10 Des 2026): tagihan >= Rp100.000.000 WAJIB transfer langsung ke rekening resmi
+    // PT Osher Samudra Crewing yang terdaftar di payAccounts — tanpa link Midtrans. Link Midtrans hanya < Rp100.000.000.
+    function inv() { return request.resource.data; }
+    function hasLink(d) { return ('payLink' in d) && d.payLink != ''; }
+    function okAmount(d) { return d.amount is int && d.amount > 0 && d.amount <= 1000000000000; }
+    function okMethod(d) { return !('payMethod' in d) || d.payMethod in ['direct', 'gateway']; }
+    function isDirect(d) { return ('payMethod' in d) && d.payMethod == 'direct'; }
+    function acct(d) { return get(pa(d.destId)).data; }
+    // Penerbitan: rekening harus terdaftar, AKTIF, dan cocok. Setelah terbit, rekening dibekukan sebagai snapshot
+    // (tidak bisa diganti) sehingga tagihan lama tetap bisa direkonsiliasi walau rekening kemudian dinonaktifkan (R9).
+    function okDestIssue(d) {
+      return d.destId is string && d.destId.size() > 0 && exists(pa(d.destId))
+        && acct(d).active == true && acct(d).bank == d.destBank && acct(d).number == d.destNumber;
+    }
+    function okLink(d) {
+      return !hasLink(d)
+        || (d.payLink.matches('^https://(app|app\\.sandbox)\\.midtrans\\.com/.*') && d.amount < 100000000 && !isDirect(d));
+    }
+    function okRoute(d) { return (d.amount < 100000000 || isDirect(d)) && (!isDirect(d) || !hasLink(d)); }
+    function okBase(d) {
+      return okAmount(d) && okMethod(d) && okLink(d) && okRoute(d)
+        && (!('status' in d) || d.status in ['unpaid', 'paid']);
+    }
+    function settleKeys() { return ['bankRef', 'bankRefKey', 'creditDate', 'receivedAmount', 'verifiedBy', 'journalId']; }
+    function ij(id) { return /databases/$(database)/documents/invoiceJournal/$(id); }
+    function jAfter(d) { return getAfter(ij(d.journalId)).data; }
+    // Lunas transfer langsung (R3/R8): bukti kredit rekening + entri jurnal 'paid' baru + klaim referensi bank unik (anti-replay).
+    function okSettle(id, d) {
+      // Referensi bank kanonik (R13): A-Z, 0-9, '-' saja; bankRefKey identik dengan bankRef. Klaim anti-replay
+      // diberi namespace rekening tujuan: bankCredits/{destId}__{bankRef}.
+      return d.bankRef is string && d.bankRef.matches('^[A-Z0-9][A-Z0-9-]{2,78}[A-Z0-9]$')
+        && d.bankRefKey == d.bankRef
+        && d.creditDate is string && d.creditDate.matches('^20[0-9]{2}-[01][0-9]-[0-3][0-9]$')
+        && d.receivedAmount == d.amount
+        && d.verifiedBy == request.auth.token.email
+        && d.journalId is string && d.journalId != resource.data.get('journalId', '')
+        && existsAfter(ij(d.journalId)) && jAfter(d).invoiceId == id && jAfter(d).action == 'paid'
+        && !exists(/databases/$(database)/documents/bankCredits/$(d.destId + '__' + d.bankRef))
+        && existsAfter(/databases/$(database)/documents/bankCredits/$(d.destId + '__' + d.bankRef));
+    }
+    // Pembatalan lunas (R8): hanya dengan entri jurnal 'reverse' baru; bukti pelunasan lama TIDAK diubah/dihapus.
+    function okReverse(id, d) {
+      return d.journalId is string && d.journalId != resource.data.journalId
+        && existsAfter(ij(d.journalId)) && jAfter(d).invoiceId == id && jAfter(d).action == 'reverse'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'journalId', 'paidAt', 'paidNote']);
+    }
     match /invoices/{id} {
       allow read: if isAdmin() || (signedIn() && resource.data.principalUid == request.auth.uid);
-      allow write: if isAdmin()
-        && (!('payLink' in request.resource.data) || request.resource.data.payLink == ''
-            || request.resource.data.payLink.matches('^https://(app|app\\.sandbox)\\.midtrans\\.com/.*'));
-      allow delete: if isAdmin();
+      // Tagihan selalu terbit berstatus belum dibayar, tanpa bukti pelunasan.
+      allow create: if isAdmin() && okBase(inv())
+        && inv().get('status', 'unpaid') == 'unpaid' && !inv().keys().hasAny(settleKeys())
+        && (!isDirect(inv()) || okDestIssue(inv()));
+      allow update: if isAdmin() && okBase(inv())
+        && (!isDirect(resource.data)
+            ? !isDirect(inv())
+            : (unchanged(['amount', 'payMethod', 'destId', 'destBank', 'destNumber', 'principalUid'])
+               && (resource.data.status == 'unpaid'
+                   ? (inv().status == 'unpaid' ? unchanged(settleKeys()) : okSettle(id, inv()))
+                   : (inv().status == 'unpaid' && okReverse(id, inv())))));
+      // Tagihan transfer langsung yang pernah punya jurnal pelunasan tidak boleh dihapus.
+      allow delete: if isAdmin() && (!isDirect(resource.data) || (resource.data.status == 'unpaid' && !('journalId' in resource.data)));
+    }
+    // Jurnal pelunasan/pembatalan tagihan: hanya-tambah, terikat ke tagihan yang ditulis di batch yang sama.
+    match /invoiceJournal/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['invoiceId','action','amount','bankRef','bankRefKey','creditDate','receivedAmount','reason','at','by'])
+        && request.resource.data.action in ['paid', 'reverse']
+        && request.resource.data.at == request.time && request.resource.data.by == request.auth.token.email
+        && existsAfter(/databases/$(database)/documents/invoices/$(request.resource.data.invoiceId))
+        && getAfter(/databases/$(database)/documents/invoices/$(request.resource.data.invoiceId)).data.journalId == id
+        && (request.resource.data.action == 'paid'
+            ? (getAfter(/databases/$(database)/documents/invoices/$(request.resource.data.invoiceId)).data.status == 'paid'
+               && getAfter(/databases/$(database)/documents/invoices/$(request.resource.data.invoiceId)).data.bankRef == request.resource.data.bankRef
+               && getAfter(/databases/$(database)/documents/invoices/$(request.resource.data.invoiceId)).data.bankRefKey == request.resource.data.bankRefKey
+               && getAfter(/databases/$(database)/documents/invoices/$(request.resource.data.invoiceId)).data.receivedAmount == request.resource.data.receivedAmount
+               && getAfter(/databases/$(database)/documents/invoices/$(request.resource.data.invoiceId)).data.creditDate == request.resource.data.creditDate
+               && getAfter(/databases/$(database)/documents/invoices/$(request.resource.data.invoiceId)).data.amount == request.resource.data.amount
+               && getAfter(/databases/$(database)/documents/invoices/$(request.resource.data.invoiceId)).data.verifiedBy == request.resource.data.by)
+            : (getAfter(/databases/$(database)/documents/invoices/$(request.resource.data.invoiceId)).data.status == 'unpaid'
+               && getAfter(/databases/$(database)/documents/invoices/$(request.resource.data.invoiceId)).data.amount == request.resource.data.amount
+               && request.resource.data.reason is string && request.resource.data.reason.size() >= 5 && request.resource.data.reason.size() <= 300));
+      allow update, delete: if false;
+    }
+    // Referensi kredit bank yang sudah dipakai: sekali pakai untuk seluruh tagihan (anti duplikasi/replay).
+    match /bankCredits/{key} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['invoiceId','journalId','at','by'])
+        && request.resource.data.at == request.time && request.resource.data.by == request.auth.token.email
+        && key == getAfter(/databases/$(database)/documents/invoices/$(request.resource.data.invoiceId)).data.destId + '__'
+                 + getAfter(/databases/$(database)/documents/invoices/$(request.resource.data.invoiceId)).data.bankRef
+        && getAfter(/databases/$(database)/documents/invoices/$(request.resource.data.invoiceId)).data.journalId == request.resource.data.journalId;
+      allow update, delete: if false;
     }
 
     // Semua koleksi lain tertutup
