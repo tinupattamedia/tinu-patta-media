@@ -107,9 +107,12 @@ service cloud.firestore {
     // ---------- Tagihan ----------
     match /invoices/{id} {
       allow read: if isAdmin() || (signedIn() && resource.data.principalUid == request.auth.uid);
+      // Skema pembayaran (Direktur, 10 Des 2026): tagihan >= Rp100.000.000 WAJIB transfer langsung ke rekening
+      // PT Osher Samudra Crewing — link Midtrans hanya boleh untuk tagihan < Rp100.000.000.
       allow write: if isAdmin()
         && (!('payLink' in request.resource.data) || request.resource.data.payLink == ''
-            || request.resource.data.payLink.matches('^https://(app|app\\.sandbox)\\.midtrans\\.com/.*'));
+            || (request.resource.data.payLink.matches('^https://(app|app\\.sandbox)\\.midtrans\\.com/.*')
+                && request.resource.data.amount is number && request.resource.data.amount < 100000000));
       allow delete: if isAdmin();
     }
 

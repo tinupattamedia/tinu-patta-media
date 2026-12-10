@@ -77,6 +77,20 @@ test('tagihan: hanya admin yang menulis; link bayar wajib domain Midtrans', asyn
   await assertSucceeds(addDoc(collection(db('a', ADMIN), 'invoices'), { ...inv, payLink: 'https://app.midtrans.com/payment-links/abc' }));
   await assertFails(addDoc(collection(db('a', ADMIN), 'invoices'), { ...inv, payLink: 'https://evil.example/pay' }));
 });
+test('tagihan: >= Rp100 juta wajib transfer langsung (tanpa link Midtrans)', async () => {
+  const ml = 'https://app.midtrans.com/payment-links/abc';
+  const inv = { principalUid: 'p1', principalName: 'PT Uji', status: 'unpaid' };
+  await assertSucceeds(addDoc(collection(db('a', ADMIN), 'invoices'), { ...inv, amount: 99999999, payLink: ml }));
+  await assertFails(addDoc(collection(db('a', ADMIN), 'invoices'), { ...inv, amount: 100000000, payLink: ml }));
+  await assertFails(addDoc(collection(db('a', ADMIN), 'invoices'), { ...inv, amount: 2500000000, payLink: ml }));
+  await assertFails(addDoc(collection(db('a', ADMIN), 'invoices'), { ...inv, amount: '5000', payLink: ml }));
+  await assertSucceeds(addDoc(collection(db('a', ADMIN), 'invoices'), { ...inv, amount: 2500000000, payLink: '', payMethod: 'direct' }));
+  await assertSucceeds(addDoc(collection(db('a', ADMIN), 'invoices'), { ...inv, amount: 2500000000 }));
+  // link tidak bisa ditempel belakangan ke tagihan besar
+  await seed(f => setDoc(doc(f, 'invoices/big'), { ...inv, amount: 150000000, payLink: '' }));
+  await assertFails(updateDoc(doc(db('a', ADMIN), 'invoices/big'), { payLink: ml }));
+  await assertSucceeds(updateDoc(doc(db('a', ADMIN), 'invoices/big'), { status: 'paid' }));
+});
 test('principal hanya melihat tagihannya sendiri', async () => {
   await seed(async f => { await setDoc(doc(f, 'invoices/i1'), { principalUid: 'p1', amount: 1, status: 'unpaid' }); });
   await assertSucceeds(getDoc(doc(db('p1', { email: 'p1@x.id' }), 'invoices/i1')));

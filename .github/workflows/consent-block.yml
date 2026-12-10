@@ -23,7 +23,8 @@ env:
   # Manifest rilis yang dicocokkan dengan file di branch ini. PR #22 = 20261203; rilis lanjutan event #15 = 20261204-inq
   # (HTML /shore-based/ berubah, consent.js tidak, sehingga ?v tetap 20261203). 20261206-kbli = teks legalitas KBLI 78200 di /shore-based/ (#8).
   # 20261209-pverify = UX verifikasi email principal di /portal/ (#33).
-  RELEASE_MANIFEST: '20261209-pverify'
+  # 20261210-paythreshold = skema bayar: >= Rp100 juta transfer langsung, Midtrans < Rp100 juta (beranda + portal).
+  RELEASE_MANIFEST: '20261210-paythreshold'
 jobs:
   consent:
     runs-on: ubuntu-latest
@@ -68,6 +69,11 @@ jobs:
         if: inputs.expect_release == ''
         env: { NODE_PATH: '${{ runner.temp }}/pw/node_modules' }
         run: node tests/consent/portal-verify.test.cjs 2>&1 | tee evidence/portal-verify.log; test ${PIPESTATUS[0]} -eq 0
+        shell: bash
+      - name: Portal — skema pembayaran >= Rp100 juta transfer langsung, Firebase tiruan
+        if: inputs.expect_release == ''
+        env: { NODE_PATH: '${{ runner.temp }}/pw/node_modules' }
+        run: node tests/consent/payment-threshold.test.cjs 2>&1 | tee evidence/payment-threshold.log; test ${PIPESTATUS[0]} -eq 0
         shell: bash
       - name: Kontrol negatif pemeriksa produksi (fail-closed)
         if: inputs.expect_release == ''
