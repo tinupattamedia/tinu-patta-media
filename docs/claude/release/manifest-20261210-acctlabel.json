@@ -1,0 +1,10 @@
+{
+  "version": "20261210-acctlabel",
+  "generatedFrom": "tests/consent/make-manifest.cjs",
+  "files": {
+    "index.html": "443e0b08759b825b613ef3e834a55b9556bb1be52f37e29d4456a2bec5aaf782",
+    "shore-based/index.html": "deae24b803a358f0fbe9aa947a68f2b7120b0fa7111ae27ced625b604d8baca6",
+    "portal/index.html": "763a397962d1d612c806514c941c37166d4f264e9464bac8397b630e6e45b053",
+    "consent.js": "df504885dccd83b4b2e23e091428cbda36d4ae6c7fdee3fbcd499dd23f184cbd"
+  }
+}

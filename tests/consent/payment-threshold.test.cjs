@@ -127,6 +127,7 @@ const ok = (c, m) => { if (c) { pass++; console.log('  ok:', m); } else { fail++
     const t = await open('?admin=1');
     await t.page.locator('[data-tab=inv]').waitFor({ timeout: 5000 }); await t.page.locator('[data-tab=inv]').click();
     await t.page.locator('#acf').waitFor({ timeout: 5000 });
+    { const th = await t.page.locator('#acctc th').allTextContents(); ok(!th.includes('Status lamaran') && th.includes('Status'), 'tabel rekening: kolom "Status", bukan "Status lamaran"'); }
     let answers = [], k2 = 0, confirmOk = true;
     t.page.removeAllListeners('dialog');
     t.page.on('dialog', d => d.type() === 'prompt' ? d.accept(answers[k2++]) : (d.type() === 'confirm' ? (confirmOk ? d.accept() : d.dismiss()) : d.accept()));
