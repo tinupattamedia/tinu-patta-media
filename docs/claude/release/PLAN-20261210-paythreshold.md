@@ -1,0 +1,34 @@
+# Rencana rilis — Skema pembayaran (PR #36, `20261210-paythreshold`)
+
+Kebijakan Direktur (10 Des 2026 11.01 WITA): tagihan **≥ Rp100.000.000** dibayar **transfer langsung** ke rekening resmi PT Osher Samudra Crewing; **Midtrans hanya untuk tagihan < Rp100.000.000**.
+
+## Keadaan produksi saat ini (dibaca 10 Des 2026 ±11.30 WITA, Dasbor Admin)
+- Koleksi `invoices` berisi **2 tagihan uji Midtrans Rp10.000** (akun "Midtrans Review"). **Tidak ada** tagihan ≥ Rp100 juta, dan tidak ada link Midtrans untuk tagihan besar. Remediasi R4 tidak memerlukan pembatalan link.
+- Koleksi `payAccounts` belum ada. Rekening resmi diisi Direktur lewat Portal setelah rilis. Nomor rekening **tidak** disimpan di repo, fixture, atau allowlist klien.
+
+## Urutan rilis
+1. **G1 Direktur** untuk PR #36 (kode + teks), lalu `[ChatGPT] APPROVED #36` di HEAD yang sama. CI wajib hijau: `consent`, `rules`, `bfcache-probe`, `old-tab-longrun`.
+2. **Deploy rules dulu** (izin terpisah Direktur; lewat Firebase Console proyek `osc-portal-d2f7b` atau CLI Direktur). Rules baru kompatibel dengan frontend lama:
+   - Tagihan < Rp100 juta tanpa `payMethod` (tagihan lama dan frontend lama) tetap sah.
+   - Frontend lama tidak bisa membuat tagihan ≥ Rp100 juta (tidak punya `payMethod: 'direct'`/`destId`). Ini **ditolak**, sesuai yang diinginkan, sehingga tidak ada celah di antara dua deploy.
+   - Dua tagihan uji Rp10.000 yang ada tetap bisa ditandai lunas atau dibatalkan.
+   - Bukti: salin rules yang terpasang dari Console, bandingkan dengan `firebase/firestore.rules` di commit merge, catat waktu publikasi.
+3. **Merge PR #36 ke gh-pages**, lalu tunggu Pages. Verifikasi manifest `20261210-paythreshold` (4/4 hash) dan run `consent-block` mode rilis.
+4. **Direktur mendaftarkan rekening resmi OSC** di Portal (Admin → Tagihan → Rekening resmi OSC). Setiap simpan menulis log audit `payAccountsLog`, yang tidak bisa diubah atau dihapus.
+5. **Uji sintetis di produksi** tanpa transaksi nyata: buat tagihan ≥ Rp100 juta ke akun principal uji, periksa tampilannya, lalu hapus. Jangan membayar dan jangan memakai data rekening atau tagihan sungguhan untuk uji selain rekening resmi yang memang didaftarkan Direktur.
+
+## Rollback
+- **Frontend saja:** revert merge commit. Rules baru tetap terpasang, dan frontend lama tetap aman (tagihan besar ditolak server).
+- **Rules:** jangan kembalikan ke rules sebelum PR #36, karena rules lama menerima link Midtrans untuk tagihan besar. Bila rules baru bermasalah, pakai rules baru dengan penguncian tambahan (misalnya `allow create, update: if false` untuk `invoices` sementara), bukan rules lama.
+- Bukti dibaca ulang setelah setiap deploy dan setiap rollback.
+
+## Keputusan yang masih menunggu Direktur
+1. Persetujuan G1 untuk kode dan teks instruksi transfer (ID/EN).
+2. Izin terpisah untuk deploy Firestore rules.
+3. Rekening resmi yang didaftarkan (bank dan nomor; atas nama PT Osher Samudra Crewing). Diisi langsung oleh Direktur di Portal.
+4. Kebijakan biaya transfer dan kurs untuk principal luar negeri (siapa yang menanggung; mata uang tagihan). Belum dicantumkan di teks sampai diputuskan.
+5. Konfirmasi bank OSC atas kanal yang tersedia (RTGS/BI-FAST/SWIFT, batas, jam operasional). Teks sengaja tidak menjanjikan kanal tertentu.
+
+## Batasan yang diketahui
+- Pemisahan tugas (pembuat ≠ pemverifikasi) belum mungkin karena admin Portal hanya satu (Direktur). Rules mencatat `verifiedBy` dan mewajibkan bukti kredit (`bankRef`, `creditDate`, `receivedAmount == amount`). Bukti transfer dari pengirim saja tidak cukup.
+- Tidak ada akses otomatis ke mutasi bank; verifikasi dilakukan manual oleh Direktur.

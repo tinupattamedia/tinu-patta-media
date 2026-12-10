@@ -28,12 +28,14 @@ const FB = {
     const S=window.__db={users:{'uid-admin':{role:'admin',name:'Admin'},p1:{role:'principal',name:'Principal Sintetis',company:'PT Sintetis (UJI)'}},
       invoices:{
         small:{principalUid:'p1',principalName:'PT Sintetis (UJI)',amount:25000000,desc:'Tagihan kecil',payLink:'${ML}',status:'unpaid'},
-        big:{principalUid:'p1',principalName:'PT Sintetis (UJI)',amount:1500000000,desc:'Tagihan besar',vaBank:'BANK SINTETIS',vaNumber:'000-SINTETIS',payLink:'',payMethod:'direct',status:'unpaid'},
+        big:{principalUid:'p1',principalName:'PT Sintetis (UJI)',amount:1500000000,desc:'Tagihan besar',destId:'acc1',destBank:'BANK SINTETIS',destNumber:'000-111-222',payLink:'',payMethod:'direct',status:'unpaid'},
         legacy:{principalUid:'p1',principalName:'PT Sintetis (UJI)',amount:300000000,desc:'Tagihan besar lama',payLink:'${ML}',status:'unpaid'}},
-      requests:{},crews:{},interviews:{}};
+      payAccounts:{acc1:{bank:'BANK SINTETIS',number:'000-111-222',holder:'PT Osher Samudra Crewing',active:true},acc2:{bank:'BANK LAMA',number:'999-888-777',holder:'PT Osher Samudra Crewing',active:false}},
+      payAccountsLog:{},requests:{},crews:{},interviews:{}};
     window.__writes=[]; let n=0;
     export function getFirestore(){return {}}
-    export function doc(db,...a){const p=a.join('/').split('/');return {col:p[0],id:p[1]}}
+    export function doc(db,...a){ if(db&&db.col&&!a.length) return {col:db.col,id:'auto'+(++n)}; const p=a.join('/').split('/');return {col:p[0],id:p[1]}}
+    export function writeBatch(){const ops=[];return {set(r,v){ops.push([r,v])},async commit(){for(const [r,v] of ops){(S[r.col]=S[r.col]||{})[r.id]=v;window.__writes.push({op:'batch',col:r.col,id:r.id,v})}}}}
     export function collection(db,c){return {col:c}} export function query(c){return c} export function where(){return {}}
     const snap=c=>{const docs=Object.entries(S[c.col]||{}).map(([id,v])=>({id,data:()=>v}));return {docs,forEach:f=>docs.forEach(f),empty:!docs.length,size:docs.length}};
     export async function getDocs(c){return snap(c)}
@@ -72,7 +74,7 @@ const ok = (c, m) => { if (c) { pass++; console.log('  ok:', m); } else { fail++
     const big = row(t.page, 'Tagihan besar').first();
     ok(await big.locator('a[data-pay]').count() === 0, 'tagihan Rp1,5 miliar → TANPA tombol Midtrans');
     ok(/Transfer langsung ke rekening resmi PT Osher Samudra Crewing/.test(await big.textContent()), 'tagihan besar → instruksi transfer langsung');
-    ok(/BANK SINTETIS 000-SINTETIS/.test(await big.textContent()) && /a\.n\. PT Osher Samudra Crewing/.test(await big.textContent()), 'tagihan besar → rekening tujuan a.n. PT');
+    ok(/BANK SINTETIS 000-111-222/.test(await big.textContent()) && /a\.n\. PT Osher Samudra Crewing/.test(await big.textContent()), 'tagihan besar → rekening tujuan a.n. PT');
     const legacy = row(t.page, 'Tagihan besar lama');
     ok(await legacy.locator('a[data-pay]').count() === 0, 'tagihan lama Rp300 juta yang masih punya link Midtrans → link disembunyikan');
     ok(/Transfer langsung/.test(await legacy.textContent()), 'tagihan lama besar → instruksi transfer langsung');
@@ -97,15 +99,18 @@ const ok = (c, m) => { if (c) { pass++; console.log('  ok:', m); } else { fail++
     ok(await t.page.locator('#i_plw').isVisible() && !(await t.page.locator('#i_dn').isVisible()), 'Rp99.999.999 → kolom link Midtrans tampil');
     await t.page.fill('#i_a', '100000000');
     ok(!(await t.page.locator('#i_plw').isVisible()) && await t.page.locator('#i_dn').isVisible(), 'Rp100.000.000 → kolom Midtrans disembunyikan, catatan transfer langsung tampil');
-    ok((await t.page.locator('#l_vn').textContent()).includes('rekening tujuan'), 'label berubah ke rekening tujuan');
+    ok(!(await t.page.locator('#i_vbw').isVisible()) && !(await t.page.locator('#i_vnw').isVisible()), 'tagihan besar → kolom VA bebas-ketik disembunyikan');
+    const opts = await t.page.locator('#i_dest option').allTextContents();
+    ok(opts.some(o => /BANK SINTETIS 000-111-222/.test(o)) && !opts.some(o => /BANK LAMA/.test(o)), 'pilihan rekening hanya dari registri aktif');
     await t.page.fill('#i_desc', 'Uji besar');
     await t.page.evaluate(ml => { document.getElementById('i_pl').value = ml; }, ML);
     await t.page.locator('#inf button[type=submit]').click(); await t.page.waitForTimeout(300);
-    ok(/rekening tujuan/.test(await t.page.locator('#im').textContent()) && (await t.page.evaluate(() => window.__writes.length)) === 0, 'tanpa rekening tujuan → ditolak, tidak ada tulis');
-    await t.page.fill('#i_vb', 'BANK SINTETIS'); await t.page.fill('#i_vn', '000-SINTETIS');
+    ok(/rekening resmi OSC/.test(await t.page.locator('#im').textContent()) && (await t.page.evaluate(() => window.__writes.length)) === 0, 'tanpa memilih rekening → ditolak, tidak ada tulis');
+    await t.page.selectOption('#i_dest', 'acc1');
     await t.page.locator('#inf button[type=submit]').click(); await t.page.waitForTimeout(400);
     const w = await t.page.evaluate(() => window.__writes);
     ok(w.length === 1 && w[0].v.payLink === '' && w[0].v.payMethod === 'direct' && w[0].v.amount === 100000000, 'tagihan Rp100 juta tersimpan tanpa link Midtrans, payMethod=direct');
+    ok(w[0].v.destId === 'acc1' && w[0].v.destBank === 'BANK SINTETIS' && w[0].v.destNumber === '000-111-222' && !('vaNumber' in w[0].v), 'rekening tujuan dari registri (snapshot), tanpa field VA');
     await t.page.locator('#inf').waitFor({ timeout: 5000 });
     await t.page.selectOption('#i_p', 'p1'); await t.page.fill('#i_a', '15000000'); await t.page.fill('#i_desc', 'Uji kecil');
     await t.page.fill('#i_pl', ML);
@@ -115,13 +120,42 @@ const ok = (c, m) => { if (c) { pass++; console.log('  ok:', m); } else { fail++
     ok(t.errors.length === 0, `admin tanpa error JS ${t.errors}`); await t.ctx.close();
   }
 
+  console.log('D. Registri rekening & verifikasi lunas');
+  {
+    const t = await open('?admin=1');
+    await t.page.locator('[data-tab=inv]').waitFor({ timeout: 5000 }); await t.page.locator('[data-tab=inv]').click();
+    await t.page.locator('#acf').waitFor({ timeout: 5000 });
+    await t.page.fill('#a_b', 'BANK BARU'); await t.page.fill('#a_n', 'abc123');
+    await t.page.locator('#acf button[type=submit]').click(); await t.page.waitForTimeout(300);
+    ok(/hanya angka/.test(await t.page.locator('#acm').textContent()) && (await t.page.evaluate(() => window.__writes.length)) === 0, 'nomor rekening tidak valid → ditolak');
+    await t.page.fill('#a_n', '123-456-7890');
+    await t.page.locator('#acf button[type=submit]').click(); await t.page.waitForTimeout(500);
+    const w = await t.page.evaluate(() => window.__writes);
+    const log = w.find(x => x.col === 'payAccountsLog'), acc = w.find(x => x.col === 'payAccounts');
+    ok(w.length === 2 && w.every(x => x.op === 'batch') && log && acc, 'registri: rekening + log audit ditulis dalam satu batch');
+    ok(acc && acc.v.holder === 'PT Osher Samudra Crewing' && acc.v.logId === log.id && log.v.accountId === acc.id && log.v.number === '123-456-7890', 'registri: atas nama PT, terhubung ke log');
+    await t.page.locator('[data-tab=inv]').waitFor({ timeout: 5000 });
+    // Tandai lunas tagihan besar: jumlah tidak cocok → tidak ditulis
+    const answers = ['TRX-SINTETIS-01', '2026-12-10', '1.400.000.000'];
+    let k2 = 0; t.page.removeAllListeners('dialog');
+    t.page.on('dialog', d => d.type() === 'prompt' ? d.accept(answers[k2++]) : d.accept());
+    const before = (await t.page.evaluate(() => window.__writes.length));
+    await t.page.locator('tr', { hasText: 'Tagihan besar' }).first().locator('[data-paid]').click(); await t.page.waitForTimeout(500);
+    ok((await t.page.evaluate(() => window.__writes.length)) === before, 'lunas: jumlah masuk ≠ tagihan → tidak ditandai lunas');
+    answers[2] = '1.500.000.000'; k2 = 0;
+    await t.page.locator('tr', { hasText: 'Tagihan besar' }).first().locator('[data-paid]').click(); await t.page.waitForTimeout(500);
+    const u = (await t.page.evaluate(() => window.__writes)).slice(-1)[0];
+    ok(u && u.op === 'update' && u.id === 'big' && u.v.status === 'paid' && u.v.bankRef === 'TRX-SINTETIS-01' && u.v.creditDate === '2026-12-10' && u.v.receivedAmount === 1500000000 && u.v.verifiedBy === 'tinupatta@gmail.com', 'lunas: bukti kredit rekening + verifiedBy tersimpan');
+    ok(t.errors.length === 0, `registri tanpa error JS ${t.errors}`); await t.ctx.close();
+  }
+
   console.log('C. Beranda');
   {
     const src = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     ok(/Tagihan di bawah Rp100 juta dapat dibayar online melalui Midtrans/.test(src) && /Rp100 juta ke atas dibayar melalui transfer bank langsung/.test(src), 'teks cara bayar ID');
     ok(/Invoices below Rp100 million can be paid online through Midtrans/.test(src) && /direct bank transfer to the official PT Osher Samudra Crewing account/.test(src), 'teks cara bayar EN');
     const rules = fs.readFileSync(path.join(ROOT, 'firebase/firestore.rules'), 'utf8');
-    ok(/amount < 100000000/.test(rules), 'aturan Firestore menegakkan batas Rp100 juta');
+    ok(/d\.amount < 100000000/.test(rules) && /okDest/.test(rules) && /verifiedBy == request\.auth\.token\.email/.test(rules), 'aturan Firestore menegakkan batas, registri rekening, dan verifikasi lunas');
   }
 
   await browser.close(); server.close();

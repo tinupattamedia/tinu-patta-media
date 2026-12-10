@@ -104,15 +104,79 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // ---------- Rekening resmi OSC (registri; nomor TIDAK disimpan di repo) ----------
+    // Hanya admin (Direktur) yang mengubah; setiap perubahan wajib dicatat di payAccountsLog (tidak dapat diubah/dihapus).
+    function logAfter() { return getAfter(/databases/$(database)/documents/payAccountsLog/$(request.resource.data.logId)).data; }
+    match /payAccounts/{id} {
+      // Principal tidak membaca registri; rekening tujuan disalin (dan diverifikasi rules) ke tagihan saat dibuat.
+      allow read: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['bank','number','holder','active','note','updatedAt','updatedBy','logId'])
+        && request.resource.data.bank is string && request.resource.data.bank.size() > 0 && request.resource.data.bank.size() <= 60
+        && request.resource.data.number is string && request.resource.data.number.matches('^[0-9][0-9 .-]{5,33}$')
+        && request.resource.data.holder == 'PT Osher Samudra Crewing'
+        && request.resource.data.active is bool
+        && str('note', 200)
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.token.email
+        && request.resource.data.logId is string
+        && existsAfter(/databases/$(database)/documents/payAccountsLog/$(request.resource.data.logId))
+        && logAfter().accountId == id && logAfter().at == request.time
+        && logAfter().bank == request.resource.data.bank && logAfter().number == request.resource.data.number
+        && logAfter().active == request.resource.data.active;
+      allow delete: if false;
+    }
+    match /payAccountsLog/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['accountId','action','bank','number','active','at','by'])
+        && request.resource.data.at == request.time && request.resource.data.by == request.auth.token.email
+        && request.resource.data.action in ['create','update']
+        && request.resource.data.accountId is string;
+      allow update, delete: if false;
+    }
+
     // ---------- Tagihan ----------
+    // Skema pembayaran (Direktur, 10 Des 2026): tagihan >= Rp100.000.000 WAJIB transfer langsung ke rekening resmi
+    // PT Osher Samudra Crewing yang terdaftar di payAccounts (aktif) — tanpa link Midtrans. Link Midtrans hanya < Rp100.000.000.
+    function inv() { return request.resource.data; }
+    function hasLink(d) { return ('payLink' in d) && d.payLink != ''; }
+    function okAmount(d) { return d.amount is int && d.amount > 0 && d.amount <= 1000000000000; }
+    function okMethod(d) { return !('payMethod' in d) || d.payMethod in ['direct', 'gateway']; }
+    function isDirect(d) { return ('payMethod' in d) && d.payMethod == 'direct'; }
+    function acct(d) { return get(/databases/$(database)/documents/payAccounts/$(d.destId)).data; }
+    function okDest(d) {
+      return d.destId is string && d.destId.size() > 0
+        && exists(/databases/$(database)/documents/payAccounts/$(d.destId))
+        && acct(d).active == true && acct(d).bank == d.destBank && acct(d).number == d.destNumber;
+    }
+    function okLink(d) {
+      return !hasLink(d)
+        || (d.payLink.matches('^https://(app|app\\.sandbox)\\.midtrans\\.com/.*') && d.amount < 100000000 && !isDirect(d));
+    }
+    function okRoute(d) {
+      return (d.amount < 100000000 || isDirect(d)) && (!isDirect(d) || (!hasLink(d) && okDest(d)));
+    }
+    // Lunas untuk transfer langsung wajib bukti kredit rekening yang diverifikasi admin (bukan sekadar bukti transfer).
+    function okPaid(d) {
+      return !('status' in d) || d.status == 'unpaid'
+        || (d.status == 'paid'
+            && (!isDirect(d)
+                || (d.bankRef is string && d.bankRef.size() >= 4 && d.bankRef.size() <= 80
+                    && d.creditDate is string && d.creditDate.matches('^20[0-9]{2}-[01][0-9]-[0-3][0-9]$')
+                    && d.receivedAmount == d.amount
+                    && d.verifiedBy == request.auth.token.email)));
+    }
+    function okInvoice(d) {
+      return okAmount(d) && okMethod(d) && okLink(d) && okRoute(d) && okPaid(d)
+        && (!('status' in d) || d.status in ['unpaid', 'paid']);
+    }
     match /invoices/{id} {
       allow read: if isAdmin() || (signedIn() && resource.data.principalUid == request.auth.uid);
-      // Skema pembayaran (Direktur, 10 Des 2026): tagihan >= Rp100.000.000 WAJIB transfer langsung ke rekening
-      // PT Osher Samudra Crewing — link Midtrans hanya boleh untuk tagihan < Rp100.000.000.
-      allow write: if isAdmin()
-        && (!('payLink' in request.resource.data) || request.resource.data.payLink == ''
-            || (request.resource.data.payLink.matches('^https://(app|app\\.sandbox)\\.midtrans\\.com/.*')
-                && request.resource.data.amount is number && request.resource.data.amount < 100000000));
+      allow create: if isAdmin() && okInvoice(inv());
+      // Perubahan rekening/jumlah/metode pada tagihan transfer langsung tidak diizinkan: batalkan dan buat tagihan baru.
+      allow update: if isAdmin() && okInvoice(inv())
+        && (!isDirect(resource.data) || unchanged(['amount', 'payMethod', 'destId', 'destBank', 'destNumber', 'principalUid']));
       allow delete: if isAdmin();
     }
 
