@@ -31,10 +31,11 @@ Kebijakan Direktur (10 Des 2026 11.01 WITA): tagihan **≥ Rp100.000.000** dibay
 
 ## Kontrol keuangan (R8–R11)
 - **Terbit:** tagihan selalu terbit berstatus `unpaid` tanpa field bukti pelunasan.
+- **Referensi bank kanonik (R13):** teks referensi dari mutasi diubah menjadi huruf besar A-Z/0-9 dengan pemisah '-', tanpa pemotongan (ditolak bila lebih dari 80). `bankRef == bankRefKey`. Klaim anti-replay `bankCredits/{destId}__{bankRef}` diberi namespace rekening tujuan, jadi nomor referensi yang kebetulan sama di bank lain tidak saling memblokir. Teks asli tetap tercatat di `paidNote`.
 - **Lunas (transfer langsung):** satu batch berisi (1) jurnal `invoiceJournal` aksi `paid`, (2) klaim `bankCredits/{referensi}` yang hanya bisa dibuat sekali di seluruh tagihan (anti duplikasi/replay), (3) tagihan `paid` dengan `bankRef`, `creditDate`, `receivedAmount == amount`, `verifiedBy`, dan `journalId`. Ketiganya saling dicek di rules.
 - **Setelah lunas:** bukti tidak bisa diubah. Pembatalan hanya lewat jurnal `reverse` dengan alasan (≥5 karakter); bukti lama tetap tersimpan. Pelunasan ulang wajib memakai referensi bank baru. Tagihan transfer langsung yang punya jurnal tidak bisa dihapus. Jurnal dan `bankCredits` tidak bisa diubah atau dihapus.
 - **Rekening dinonaktifkan:** syarat "aktif" hanya berlaku saat tagihan terbit. Tagihan yang sudah terbit menyimpan snapshot rekening yang dibekukan, dan tetap bisa direkonsiliasi atau dilunasi.
-- **Log rekening:** `payAccountsLog` tidak bisa ditulis sendiri. Log wajib terikat dua arah dengan penulisan `payAccounts` di batch yang sama, dengan aksi `create`/`update` sesuai keadaan sebelumnya.
+- **Log rekening:** setiap tulis rekening wajib membuat entri log **baru** di batch yang sama (`!exists` sebelum, isi identik; R12). `payAccountsLog` tidak bisa ditulis sendiri. Log wajib terikat dua arah dengan penulisan `payAccounts` di batch yang sama, dengan aksi `create`/`update` sesuai keadaan sebelumnya.
 - **Kepemilikan rekening:** rekening hanya bisa **aktif** bila `ownershipVerified == true` dan ada `ownershipNote` (dokumen bank yang dicek Direktur). Ini **pernyataan operator, bukan bukti dari bank**. Verifikasi di luar sistem (rekening koran/konfirmasi bank) tetap menjadi syarat prosedur. Kontrol ganda (dua orang) bisa ditambahkan bila admin bertambah.
 
 ## Batasan yang diketahui

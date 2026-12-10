@@ -153,8 +153,8 @@ const ok = (c, m) => { if (c) { pass++; console.log('  ok:', m); } else { fail++
     w = (await W()).slice(before);
     const j = w.find(x => x.col === 'invoiceJournal'), bc = w.find(x => x.col === 'bankCredits'), u = w.find(x => x.col === 'invoices');
     ok(w.length === 3 && j && bc && u && w.every(x => x.op.startsWith('batch')), 'lunas: jurnal + klaim referensi bank + tagihan dalam satu batch');
-    ok(j.v.action === 'paid' && j.v.invoiceId === 'big' && bc.id === 'TRX-SINTETIS-01' && bc.v.journalId === j.id, 'lunas: jurnal paid dan referensi bank sekali pakai (TRX-SINTETIS-01)');
-    ok(u.v.status === 'paid' && u.v.bankRefKey === 'TRX-SINTETIS-01' && u.v.receivedAmount === 1500000000 && u.v.verifiedBy === 'tinupatta@gmail.com' && u.v.journalId === j.id, 'lunas: bukti kredit + verifiedBy + journalId tersimpan');
+    ok(j.v.action === 'paid' && j.v.invoiceId === 'big' && j.v.bankRef === 'TRX-SINTETIS-01' && bc.id === 'acc1__TRX-SINTETIS-01' && bc.v.journalId === j.id, 'lunas: jurnal paid, referensi kanonik, klaim sekali pakai per rekening (acc1__TRX-SINTETIS-01)');
+    ok(u.v.status === 'paid' && u.v.bankRef === 'TRX-SINTETIS-01' && u.v.bankRefKey === u.v.bankRef && u.v.receivedAmount === 1500000000 && u.v.verifiedBy === 'tinupatta@gmail.com' && u.v.journalId === j.id, 'lunas: bukti kredit + verifiedBy + journalId tersimpan');
     // Pembatalan lunas: wajib alasan, tercatat di jurnal, bukti lama tidak dihapus
     await t.page.locator('[data-tab=inv]').click(); await t.page.locator('#ilist').waitFor({ timeout: 5000 });
     before = (await W()).length; answers = ['x']; k2 = 0;

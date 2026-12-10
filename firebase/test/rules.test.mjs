@@ -91,8 +91,8 @@ const EMAIL = 'tinupatta@gmail.com';
 // Pelunasan sah: tagihan + jurnal 'paid' + klaim referensi bank, dalam satu batch.
 const settle = (d, invId, o = {}) => { const b = writeBatch(d); const jr = doc(collection(d, 'invoiceJournal')); const key = o.key || 'TRX-UJI-01';
   const ev = { bankRef: o.ref || key, bankRefKey: key, creditDate: '2026-12-10', receivedAmount: o.received ?? 150000000, verifiedBy: o.by || EMAIL };
-  if (!o.noJournal) b.set(jr, { invoiceId: invId, action: o.action || 'paid', amount: 150000000, bankRef: ev.bankRef, bankRefKey: key, creditDate: ev.creditDate, receivedAmount: o.jReceived ?? ev.receivedAmount, at: serverTimestamp(), by: EMAIL });
-  if (!o.noCredit) b.set(doc(d, 'bankCredits/' + key), { invoiceId: invId, journalId: jr.id, at: serverTimestamp(), by: EMAIL });
+  if (!o.noJournal) b.set(jr, { invoiceId: invId, action: o.action || 'paid', amount: o.jAmount ?? 150000000, bankRef: o.jRef || ev.bankRef, bankRefKey: key, creditDate: o.jDate || ev.creditDate, receivedAmount: o.jReceived ?? ev.receivedAmount, at: serverTimestamp(), by: EMAIL });
+  if (!o.noCredit) b.set(doc(d, 'bankCredits/' + (o.creditId || ('acc1__' + (o.ref || key)))), { invoiceId: invId, journalId: jr.id, at: serverTimestamp(), by: EMAIL });
   b.update(doc(d, 'invoices/' + invId), { status: 'paid', paidAt: serverTimestamp(), paidNote: 'uji', ...ev, journalId: jr.id, ...(o.extra || {}) });
   return b.commit(); };
 const reverse = (d, invId, o = {}) => { const b = writeBatch(d); const jr = doc(collection(d, 'invoiceJournal'));
@@ -163,9 +163,19 @@ test('pelunasan transfer langsung: wajib bukti kredit + jurnal + referensi unik 
   await assertFails(settle(A(), 'big', { action: 'reverse' }));
   await assertFails(settle(A(), 'big', { key: 'trx kecil' }));
   await assertFails(settle(A(), 'big', { jReceived: 1 }));
+  // Jurnal wajib identik dengan bukti di tagihan (P1)
+  await assertFails(settle(A(), 'big', { jAmount: 1 }));
+  await assertFails(settle(A(), 'big', { jRef: 'TRX-UJI-99' }));
+  await assertFails(settle(A(), 'big', { jDate: '2026-12-11' }));
+  // R13: referensi wajib kanonik dan identik dengan kunci anti-replay
+  await assertFails(settle(A(), 'big', { ref: 'trx-uji-01', key: 'TRX-UJI-01', creditId: 'acc1__TRX-UJI-01' }));
+  await assertFails(settle(A(), 'big', { ref: 'TRX-UJI-01', key: 'TRX-UJI-01-X', creditId: 'acc1__TRX-UJI-01-X' }));
+  await assertFails(settle(A(), 'big', { creditId: 'TRX-UJI-01' }));
+  await assertFails(settle(A(), 'big', { key: '-TRX-' }));
   await assertSucceeds(settle(A(), 'big'));
-  // Replay: referensi bank yang sama tidak bisa dipakai lagi untuk tagihan lain.
+  // Replay: referensi bank yang sama tidak bisa dipakai lagi untuk tagihan lain, termasuk dengan kunci berbeda.
   await assertFails(settle(A(), 'big2'));
+  await assertFails(settle(A(), 'big2', { ref: 'TRX-UJI-01', key: 'TRX-UJI-01B', creditId: 'acc1__TRX-UJI-01B' }));
   await assertSucceeds(settle(A(), 'big2', { key: 'TRX-UJI-02' }));
 });
 test('setelah lunas: bukti tidak bisa diubah; pembatalan hanya lewat jurnal (R8)', async () => {
@@ -191,7 +201,7 @@ test('setelah lunas: bukti tidak bisa diubah; pembatalan hanya lewat jurnal (R8)
   await assertFails(updateDoc(doc(A(), 'invoiceJournal/' + j.docs[0].id), { reason: 'ubah' }));
   await assertFails(deleteDoc(doc(A(), 'invoiceJournal/' + j.docs[0].id)));
   await assertFails(setDoc(doc(A(), 'invoiceJournal/lepas'), { invoiceId: 'big', action: 'paid', amount: 1, at: serverTimestamp(), by: EMAIL }));
-  await assertFails(deleteDoc(doc(A(), 'bankCredits/TRX-UJI-01')));
+  await assertFails(deleteDoc(doc(A(), 'bankCredits/acc1__TRX-UJI-01')));
 });
 test('rekening dinonaktifkan setelah tagihan terbit: rekonsiliasi tetap bisa, tagihan baru tidak (R9)', async () => {
   await seedAccts();
@@ -225,6 +235,12 @@ test('registri rekening: admin, log saling terikat, verifikasi kepemilikan (R10/
   // update rekening wajib log baru beraksi 'update'
   await assertFails(write(A(), { active: false }, { action: 'create' }));
   await assertSucceeds(write(A(), { active: false }, { action: 'update' }));
+  // R12: memakai ulang log lama (tanpa entri baru) ditolak
+  const L = (await getDocs(collection(A(), 'payAccountsLog'))).docs.filter(x => x.data().accountId === 'accN');
+  const first = L.find(x => x.data().action === 'create').id;
+  await assertFails(setDoc(doc(A(), 'payAccounts/accN'), { bank: 'BANK UJI', number: '123-456-789', holder: 'PT Osher Samudra Crewing', active: true, ownershipVerified: true, ownershipNote: 'Rekening koran Des 2026 dicek', note: '', updatedAt: serverTimestamp(), updatedBy: EMAIL, logId: first }));
+  // isi log berbeda dari perubahan rekening ditolak
+  await assertFails(write(A(), { active: true }, { action: 'update', active: false }));
   await assertFails(getDoc(doc(P, 'payAccounts/accN')));
   await assertSucceeds(getDoc(doc(A(), 'payAccounts/accN')));
   await assertFails(deleteDoc(doc(A(), 'payAccounts/accN')));
