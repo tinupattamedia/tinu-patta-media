@@ -42,6 +42,9 @@ export function depsValid(deps) {
 }
 
 // Identitas scope yang harus identik antara audit intent, validasi ulang, validasi final, dan sumber byte.
+// F03: penanda listener milik proxy (untuk uji kepemilikan listener; listener platform tidak ditandai).
+export const LIFECYCLE_OWNED = Symbol.for('osc.proxy.lifecycleOwned');
+
 const SCOPE_KEYS = ['crewUid', 'caseId', 'fileId', 'version', 'decisionRef'];
 export const sameScope = (a, b) => !!a && !!b && SCOPE_KEYS.every((k) => a[k] === b[k]);
 
@@ -112,6 +115,8 @@ export function createDownloadProxy(deps, opts = {}) {
   const auditTimeoutMs = opts.auditTimeoutMs ?? 2000;
   const drainTimeoutMs = opts.drainTimeoutMs ?? 30000;
   const finishTimeoutMs = opts.finishTimeoutMs ?? 30000;
+  const sourceTimeoutMs = opts.sourceTimeoutMs ?? 30000;
+  const cleanupTimeoutMs = opts.cleanupTimeoutMs ?? 5000;
 
   function emptyResponse(res, status, extra = {}) {
     res.writeHead(status, { ...DENY_HEADERS, 'Content-Length': '0', ...extra });
@@ -152,48 +157,75 @@ export function createDownloadProxy(deps, opts = {}) {
     return recorded;
   }
 
-  async function closeIter(iter) {
-    try { if (iter && typeof iter.return === 'function') await iter.return(); } catch { /* sumber sudah gagal */ }
+  // F03: penantian berbatas. Mengembalikan {kind:'value'|'threw'|'timeout'|'transport'}; tidak pernah
+  // melempar. Promise yang kalah (mis. iter.next() yang tertunda) tetap ditangani agar tidak ada
+  // penolakan tak tertangani.
+  function settle(p, timeoutMs, abortP) {
+    let t;
+    const valP = Promise.resolve().then(() => p()).then((value) => ({ kind: 'value', value }), (err) => ({ kind: 'threw', err }));
+    const timeP = new Promise((r) => { t = setTimeout(() => r({ kind: 'timeout' }), timeoutMs); });
+    return Promise.race(abortP ? [valP, timeP, abortP] : [valP, timeP]).finally(() => clearTimeout(t));
   }
 
-  // R4: tunggu 'drain' bila write() mengembalikan false (backpressure); berhenti bila koneksi
-  // ditutup atau batas waktu habis.
-  function waitDrain(res) {
-    return new Promise((resolve) => {
-      let t;
-      const done = (v) => { clearTimeout(t); res.off?.('drain', onDrain); res.off?.('close', onClose); resolve(v); };
-      const onDrain = () => done('drain');
-      const onClose = () => done('close');
-      res.once('drain', onDrain);
-      res.once('close', onClose);
-      t = setTimeout(() => done('timeout'), drainTimeoutMs);
-    });
+  // F03: cleanup sumber berbatas waktu. 'closed' | 'failed' | 'timeout' | 'none'.
+  async function closeIterBounded(iter) {
+    if (!iter || typeof iter.return !== 'function') return 'none';
+    const r = await settle(() => iter.return(), cleanupTimeoutMs);
+    return r.kind === 'value' ? 'closed' : r.kind === 'timeout' ? 'timeout' : 'failed';
   }
 
-  // F02: `res.end()` hanya MEMINTA penyelesaian. Server dianggap selesai hanya setelah 'finish'
-  // (atau writableFinished === true). Listener dipasang SEBELUM end; close/error/timeout ditangani;
-  // hasil diputuskan tepat sekali dan semua listener dibersihkan.
-  function endAndWaitFinish(res) {
-    return new Promise((resolve) => {
-      let settled = false, t;
-      const handlers = {};
-      const done = (v) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(t);
-        for (const [ev, fn] of Object.entries(handlers)) { try { res.off?.(ev, fn); } catch { /* abaikan */ } }
-        // Cegah 'error' susulan tanpa listener menjatuhkan proses.
-        try { res.once('error', () => {}); } catch { /* abaikan */ }
-        resolve(v);
-      };
-      handlers.finish = () => done('finish');
-      handlers.close = () => done(res.writableFinished === true ? 'finish' : 'close');
-      handlers.error = () => done('error');
-      for (const [ev, fn] of Object.entries(handlers)) res.once(ev, fn);
-      t = setTimeout(() => done('timeout'), finishTimeoutMs);
-      try { res.end(); } catch { done('end_threw'); return; }
-      if (res.writableFinished === true) done('finish');
-    });
+  // F03: pengamatan transport milik proxy, dipasang setelah intent diakui dan SEBELUM writeHead/write.
+  // - 'error' dan 'close' asinkron selama backpressure, saat iter.next() tertunda, atau saat menunggu
+  //   'finish' membangunkan penantian yang sedang berjalan (bukan dilempar di luar promise).
+  // - detach() melepas listener 'close' milik proxy. Listener 'error' milik proxy SENGAJA tetap
+  //   terpasang sebagai sink (ditandai LIFECYCLE_OWNED) agar 'error' susulan tidak menjatuhkan proses.
+  //   Ini residual yang terdokumentasi dan diuji: tepat satu listener 'error' milik proxy per respons.
+  // - Listener milik platform tidak pernah disentuh.
+  function createLifecycle(res) {
+    const st = { error: false, closed: false, done: false };
+    let waiter = null;
+    const poke = () => { const w = waiter; waiter = null; if (w) w({ kind: 'transport' }); };
+    const onError = () => { st.error = true; poke(); };
+    const onClose = () => { st.closed = true; poke(); };
+    onError[LIFECYCLE_OWNED] = true;
+    onClose[LIFECYCLE_OWNED] = true;
+    res.on('error', onError);
+    res.on('close', onClose);
+    return {
+      st,
+      aborted: () => st.error || st.closed || res.destroyed === true,
+      transportOutcome: (suffix = '') => (st.error ? `transport_error${suffix}` : `client_disconnected${suffix}`),
+      wait(p, timeoutMs) {
+        if (st.error || st.closed) return Promise.resolve({ kind: 'transport' });
+        const abortP = new Promise((r) => { waiter = r; });
+        return settle(p, timeoutMs, abortP).finally(() => { waiter = null; });
+      },
+      detach() { try { res.off('close', onClose); } catch { /* abaikan */ } },
+    };
+  }
+
+  // F02 + F03: `res.end()` hanya MEMINTA penyelesaian. Server dianggap selesai hanya setelah 'finish'
+  // (atau writableFinished === true). Listener 'finish' dipasang SEBELUM end; error/close datang
+  // lewat lifecycle; batas waktu berlaku; listener 'finish' dilepas setelah keputusan.
+  async function endAndWaitFinish(res, lc) {
+    let finished = false, resolveFin;
+    const finP = new Promise((r) => { resolveFin = r; });
+    const onFinish = () => { finished = true; resolveFin(); };
+    res.once('finish', onFinish);
+    try {
+      try { res.end(); } catch { return 'end_threw'; }
+      if (finished || res.writableFinished === true) return 'finish';
+      const w = await lc.wait(() => finP, finishTimeoutMs);
+      if (finished || res.writableFinished === true) return 'finish';
+      if (w.kind === 'timeout') return 'timeout';
+      return lc.st.error ? 'error' : 'close';
+    } finally { try { res.off('finish', onFinish); } catch { /* abaikan */ } }
+  }
+
+  // F03: konversi potongan. Potongan tidak valid (bukan Buffer/Uint8Array/string) = gagal.
+  function toBuf(v) {
+    if (typeof v === 'string' || v instanceof Uint8Array || v instanceof ArrayBuffer) return Buffer.from(v);
+    throw new TypeError('invalid_chunk');
   }
 
   return async function handle(req, res) {
@@ -234,93 +266,118 @@ export function createDownloadProxy(deps, opts = {}) {
       const intent = { type: 'delivery_intent', corr, at: now(), principalUid: uid, crewUid: scope.crewUid, caseId, fileId, version: ver, decisionRef: scope.decisionRef };
       await auditGate(intent);
 
-      // Validasi #2 (P09): setelah ack intent, sebelum membuka sumber byte.
-      let scope2;
-      try {
-        scope2 = await authz();
-        if (!sameScope(scope2, intent)) throw new Deny(403, 'scope_changed');
-      } catch (e) {
-        await auditOutcome(corr, { at: safeAt(), outcome: 'denied_at_revalidation', bytesHandedToTransport: 0 });
-        throw e;
-      }
+      // F03: satu lifecycle finalizer idempoten untuk SEMUA jalur setelah intent diakui.
+      const lc = createLifecycle(res);
+      let iter = null, handed = 0, endRequested = false;
+      const finalize = async (outcome, serverCompleted = false) => {
+        if (lc.st.done) return; // tepat sekali
+        lc.st.done = true;
+        let sourceCleanup = 'not_needed';
+        if (!serverCompleted) {
+          if (iter) sourceCleanup = await closeIterBounded(iter);
+          try { if (res.headersSent && typeof res.destroy === 'function' && !res.destroyed) res.destroy(); } catch { /* abaikan */ }
+        }
+        lc.detach();
+        await auditOutcome(corr, { at: safeAt(), outcome, bytesHandedToTransport: handed, endRequested, serverCompleted, clientReceipt: 'unconfirmed', sourceCleanup });
+      };
 
-      // Sumber byte: lokasi dari scope server. Potongan pertama disiapkan sebelum writeHead.
-      const ref = { crewUid: scope2.crewUid, caseId: scope2.caseId, fileId: scope2.fileId, version: scope2.version };
-      let iter, first;
       try {
-        iter = deps.bytes.open(ref)[Symbol.asyncIterator]();
-        first = await iter.next();
-      } catch {
-        await closeIter(iter);
-        await auditOutcome(corr, { at: safeAt(), outcome: 'source_failed', bytesHandedToTransport: 0 });
-        throw new Deny(503, 'source');
-      }
+        // Validasi #2 (P09): setelah ack intent, sebelum membuka sumber byte.
+        let scope2;
+        try {
+          scope2 = await authz();
+          if (!sameScope(scope2, intent)) throw new Deny(403, 'scope_changed');
+        } catch (e) {
+          await finalize('denied_at_revalidation');
+          throw e;
+        }
 
-      // Validasi #3 (R2): FINAL, setelah potongan pertama siap dan sebelum writeHead/byte pertama.
-      // Scope final wajib identik dengan audit intent dan referensi sumber byte.
-      try {
-        const scope3 = await authz();
-        if (!sameScope(scope3, intent) || !sameScope(scope3, { ...ref, decisionRef: intent.decisionRef })) throw new Deny(403, 'scope_changed');
-      } catch (e) {
-        await closeIter(iter);
-        await auditOutcome(corr, { at: safeAt(), outcome: 'denied_at_final_check', bytesHandedToTransport: 0 });
-        throw e;
-      }
+        // Sumber byte: lokasi dari scope server. Potongan pertama disiapkan (dan dikonversi) sebelum writeHead.
+        const ref = { crewUid: scope2.crewUid, caseId: scope2.caseId, fileId: scope2.fileId, version: scope2.version };
+        try { iter = deps.bytes.open(ref)[Symbol.asyncIterator](); } catch { await finalize('source_failed'); throw new Deny(503, 'source'); }
+        const r1 = await lc.wait(() => iter.next(), sourceTimeoutMs);
+        if (r1.kind === 'transport') { await finalize('client_disconnected_before_first_byte'); return; }
+        if (r1.kind === 'timeout') { await finalize('source_stalled'); throw new Deny(503, 'source'); }
+        if (r1.kind === 'threw' || !r1.value || typeof r1.value !== 'object') { await finalize('source_failed'); throw new Deny(503, 'source'); }
+        let step = r1.value, buf = null;
+        if (!step.done) {
+          try { buf = toBuf(step.value); } catch { await finalize('source_invalid_chunk'); throw new Deny(503, 'source'); }
+        }
 
-      // R4: klien sudah putus sebelum byte pertama -> jangan kirim header/byte.
-      if (res.destroyed) {
-        await closeIter(iter);
-        await auditOutcome(corr, { at: safeAt(), outcome: 'client_disconnected_before_first_byte', bytesHandedToTransport: 0, serverCompleted: false, clientReceipt: 'unconfirmed' });
+        // Validasi #3 (R2): FINAL, setelah potongan pertama siap dan sebelum writeHead/byte pertama.
+        // Scope final wajib identik dengan audit intent dan referensi sumber byte.
+        try {
+          const scope3 = await authz();
+          if (!sameScope(scope3, intent) || !sameScope(scope3, { ...ref, decisionRef: intent.decisionRef })) throw new Deny(403, 'scope_changed');
+        } catch (e) {
+          await finalize('denied_at_final_check');
+          throw e;
+        }
+
+        // R4: klien sudah putus sebelum byte pertama -> jangan kirim header/byte.
+        if (lc.aborted()) { await finalize('client_disconnected_before_first_byte'); return; }
+
+        try {
+          res.writeHead(200, {
+            ...DENY_HEADERS,
+            'Content-Type': 'application/octet-stream',
+            'Content-Disposition': `attachment; filename="${fileId}-v${ver}.bin"`,
+            'Content-Security-Policy': "default-src 'none'; sandbox",
+            'Accept-Ranges': 'none',
+            'X-Correlation-Id': corr,
+          });
+        } catch {
+          await finalize('transport_head_failed');
+          throw new Deny(503, 'transport_head');
+        }
+
+        // R4: bedakan (a) byte diserahkan ke transport, (b) respons diselesaikan server,
+        // (c) penerimaan klien — (c) TIDAK PERNAH diklaim oleh proxy ('unconfirmed').
+        let outcome = null;
+        while (!step.done) {
+          if (lc.aborted()) { outcome = lc.transportOutcome(); break; }
+          let ok;
+          try { ok = res.write(buf); } catch { outcome = 'transport_write_failed'; break; }
+          handed += buf.length;
+          if (ok === false) {
+            let resolveDrain;
+            const drainP = new Promise((r) => { resolveDrain = r; });
+            const onDrain = () => resolveDrain();
+            res.once('drain', onDrain);
+            const d = await lc.wait(() => drainP, drainTimeoutMs);
+            try { res.off('drain', onDrain); } catch { /* abaikan */ }
+            if (d.kind === 'transport' || lc.aborted()) { outcome = lc.transportOutcome(); break; }
+            if (d.kind === 'timeout') { outcome = 'transport_stalled'; break; }
+          }
+          const n = await lc.wait(() => iter.next(), sourceTimeoutMs);
+          if (n.kind === 'transport') { outcome = lc.transportOutcome(); break; }
+          if (n.kind === 'timeout') { outcome = 'source_stalled'; break; }
+          if (n.kind === 'threw' || !n.value || typeof n.value !== 'object') { outcome = 'source_failed_partial'; break; }
+          step = n.value;
+          if (!step.done) {
+            try { buf = toBuf(step.value); } catch { outcome = 'source_invalid_chunk'; break; }
+          }
+        }
+        if (outcome === null) {
+          if (lc.aborted()) outcome = lc.transportOutcome();
+          else {
+            endRequested = true;
+            const fin = await endAndWaitFinish(res, lc);
+            if (fin === 'finish') { await finalize('server_completed', true); return; }
+            if (fin === 'end_threw') outcome = 'transport_end_failed';
+            else if (fin === 'close') outcome = 'client_disconnected_before_finish';
+            else if (fin === 'error') outcome = 'transport_error_before_finish';
+            else outcome = 'transport_finish_timeout';
+          }
+        }
+        await finalize(outcome);
         return;
+      } catch (e) {
+        // Exception tak terduga setelah intent: tetap difinalisasi tepat sekali, tanpa 200/replay baru.
+        if (!lc.st.done) await finalize(res.headersSent ? 'exception_partial' : 'exception_before_first_byte');
+        if (res.headersSent) return;
+        throw e;
       }
-
-      res.writeHead(200, {
-        ...DENY_HEADERS,
-        'Content-Type': 'application/octet-stream',
-        'Content-Disposition': `attachment; filename="${fileId}-v${ver}.bin"`,
-        'Content-Security-Policy': "default-src 'none'; sandbox",
-        'Accept-Ranges': 'none',
-        'X-Correlation-Id': corr,
-      });
-
-      // R4: bedakan (a) byte diserahkan ke transport, (b) respons diselesaikan server,
-      // (c) penerimaan klien — (c) TIDAK PERNAH diklaim oleh proxy ('unconfirmed').
-      let handed = 0;
-      let outcome = null;
-      let step = first;
-      while (!step.done) {
-        if (res.destroyed) { outcome = 'client_disconnected'; break; }
-        const chunk = Buffer.from(step.value);
-        let ok;
-        try { ok = res.write(chunk); } catch { outcome = 'transport_write_failed'; break; }
-        handed += chunk.length;
-        if (ok === false) {
-          const why = await waitDrain(res);
-          if (why === 'close' || res.destroyed) { outcome = 'client_disconnected'; break; }
-          if (why === 'timeout') { outcome = 'transport_stalled'; break; }
-        }
-        try { step = await iter.next(); } catch { outcome = 'source_failed_partial'; break; }
-      }
-      let serverCompleted = false;
-      let endRequested = false;
-      if (outcome === null) {
-        if (res.destroyed) outcome = 'client_disconnected';
-        else {
-          endRequested = true;
-          const fin = await endAndWaitFinish(res);
-          if (fin === 'finish') { serverCompleted = true; outcome = 'server_completed'; }
-          else if (fin === 'end_threw') outcome = 'transport_end_failed';
-          else if (fin === 'close') outcome = 'client_disconnected_before_finish';
-          else if (fin === 'error') outcome = 'transport_error_before_finish';
-          else outcome = 'transport_finish_timeout';
-        }
-      }
-      if (!serverCompleted) {
-        await closeIter(iter);
-        try { if (typeof res.destroy === 'function' && !res.destroyed) res.destroy(); } catch { /* abaikan */ }
-      }
-      await auditOutcome(corr, { at: safeAt(), outcome, bytesHandedToTransport: handed, endRequested, serverCompleted, clientReceipt: 'unconfirmed' });
-      return;
     } catch (e) {
       const status = e instanceof Deny ? e.status : 503;
       const code = e instanceof Deny ? e.code : 'exception';

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, mkdirSync, writeFileSync, appendFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { createDownloadProxy as realFactory } from '../download-proxy.mjs';
+import { createDownloadProxy as realFactory, LIFECYCLE_OWNED } from '../download-proxy.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = readFileSync(join(HERE, '..', 'download-proxy.mjs'), 'utf8');
@@ -46,7 +46,7 @@ function world() {
   const calls = { repo: 0, bytesOpen: 0, verify: 0, authRounds: 0 };
   const flags = { iterClosed: false };
   let corrN = 0;
-  const hooks = { onAudit: null, auditMode: 'ok', outcomeMode: 'ok', bytesMode: 'ok', repoThrow: null, repoThrowOnRound: null, verifyThrow: false, onFirstChunk: null, clock: () => T0 };
+  const hooks = { onAudit: null, auditMode: 'ok', outcomeMode: 'ok', bytesMode: 'ok', repoThrow: null, repoThrowOnRound: null, verifyThrow: false, onFirstChunk: null, source: null, clock: () => T0 };
   const clone = (x) => (x == null ? null : structuredClone(x));
   const maybeThrow = (k) => {
     if (hooks.repoThrow === k) throw new Error('backend');
@@ -94,6 +94,26 @@ function world() {
     bytes: {
       open(ref) {
         calls.bytesOpen++; trace.push('bytes:open');
+        // F03: sumber berskrip (iterator manual) untuk next() tertunda, potongan tidak valid, dan cleanup gagal/macet.
+        if (hooks.source) {
+          const sc = hooks.source; let i = 0;
+          return { [Symbol.asyncIterator]() { return {
+            next() {
+              const it = sc.items[i++];
+              if (it === undefined) { flags.iterClosed = true; return Promise.resolve({ done: true, value: undefined }); }
+              if (it === 'PENDING') { trace.push('bytes:pending'); return new Promise(() => {}); }
+              if (it === 'THROW') return Promise.reject(new Error('source'));
+              return Promise.resolve({ done: false, value: it });
+            },
+            return() {
+              trace.push('bytes:return');
+              if (sc.ret === 'throw') return Promise.reject(new Error('cleanup failed'));
+              if (sc.ret === 'hang') return new Promise(() => {});
+              flags.iterClosed = true; trace.push('bytes:closed');
+              return Promise.resolve({ done: true, value: undefined });
+            },
+          }; } };
+        }
         const mode = hooks.bytesMode;
         return (async function* () {
           try {
@@ -111,26 +131,43 @@ function world() {
 }
 
 function mockRes(trace, opts = {}) {
+  // Model EventEmitter: 'error' tanpa listener = unhandled (di Node akan melempar di luar promise).
+  // Di mock dihitung pada res.unhandled agar regresi gagal pada ASSERTION, bukan menjatuhkan runner.
   const listeners = {};
   let writes = 0, pressured = false;
   const res = {
-    status: null, headers: null, chunks: [], ended: false, destroyed: false, headersSent: false,
-    once(ev, fn) { (listeners[ev] ||= []).push(fn); },
-    off(ev, fn) { listeners[ev] = (listeners[ev] || []).filter((x) => x !== fn); },
-    emit(ev) { trace.push(`res:evt:${ev}`); const ls = listeners[ev] || []; listeners[ev] = []; ls.forEach((fn) => fn()); },
+    status: null, headers: null, chunks: [], ended: false, destroyed: false, headersSent: false, unhandled: 0,
+    on(ev, fn) { (listeners[ev] ||= []).push({ fn, once: false }); return this; },
+    once(ev, fn) { (listeners[ev] ||= []).push({ fn, once: true }); return this; },
+    off(ev, fn) { const i = (listeners[ev] || []).findIndex((x) => x.fn === fn); if (i >= 0) listeners[ev].splice(i, 1); return this; },
+    emit(ev) {
+      trace.push(`res:evt:${ev}`);
+      const ls = [...(listeners[ev] || [])];
+      listeners[ev] = (listeners[ev] || []).filter((x) => !x.once);
+      if (ev === 'error' && ls.length === 0) { this.unhandled++; trace.push('res:UNHANDLED-error'); return false; }
+      ls.forEach((x) => x.fn());
+      return ls.length > 0;
+    },
+    listeners(ev) { return (listeners[ev] || []).map((x) => x.fn); },
     listenerCount(ev) { return (listeners[ev] || []).length; },
     writableFinished: false,
-    writeHead(s, h) { this.status = s; this.headers = h; this.headersSent = true; trace.push(`res:head:${s}`); },
+    writeHead(s, h) { if (opts.writeHeadThrows) throw new Error('writeHead failed'); this.status = s; this.headers = h; this.headersSent = true; trace.push(`res:head:${s}`); },
     write(c) {
       if (opts.writeThrows) throw new Error('EPIPE');
       writes++;
       this.chunks.push(Buffer.from(c)); trace.push('res:byte');
       if (opts.disconnect === 'afterFirst' && writes === 1) this.destroyed = true;
       if (opts.disconnect === 'afterLast' && writes === 2) this.destroyed = true;
+      if (opts.afterFirstWrite && writes === 1) {
+        const k = opts.afterFirstWrite;
+        setImmediate(() => { if (k === 'close') this.destroyed = true; this.emit(k); });
+      }
       if (opts.backpressure && !pressured) {
         pressured = true; trace.push('res:backpressure');
         if (opts.backpressure === 'drain') setImmediate(() => this.emit('drain'));
         if (opts.backpressure === 'close') setImmediate(() => { this.destroyed = true; this.emit('close'); });
+        if (opts.backpressure === 'error') setImmediate(() => this.emit('error'));
+        if (opts.backpressure === 'error-then-close') setImmediate(() => { this.emit('error'); this.destroyed = true; this.emit('close'); });
         return false;
       }
       return true;
@@ -152,7 +189,18 @@ function mockRes(trace, opts = {}) {
     },
     destroy() { this.destroyed = true; trace.push('res:destroy'); },
   };
+  // Listener milik "platform" (mis. framework/server) — tidak boleh dilepas oleh proxy.
+  if (opts.platform) { res.on('close', opts.platform.close); res.on('error', opts.platform.error); }
   return res;
+}
+// F03: kepemilikan listener setelah finalisasi. drain/finish/close milik proxy = 0; tepat satu sink
+// 'error' milik proxy (residual terdokumentasi); listener platform tetap utuh.
+function listenerState(res, platform) {
+  const own = (ev) => res.listeners(ev).filter((fn) => fn[LIFECYCLE_OWNED] === true).length;
+  const foreign = (ev) => res.listeners(ev).filter((fn) => fn[LIFECYCLE_OWNED] !== true && (!platform || !Object.values(platform).includes(fn))).length;
+  const platformOk = !platform || (res.listeners('close').includes(platform.close) && res.listeners('error').includes(platform.error));
+  const ok = ['drain', 'finish', 'close'].every((ev) => own(ev) === 0 && foreign(ev) === 0) && own('error') === 1 && foreign('error') === 0 && platformOk;
+  return { ok, desc: `ownErr=${own('error')} drain=${res.listenerCount('drain')} finish=${res.listenerCount('finish')} close=${res.listenerCount('close')} platformOk=${platformOk}` };
 }
 const body = (res) => Buffer.concat(res.chunks);
 const req = (o = {}) => ({ method: 'GET', url: URL_OK, headers: { Authorization: `Bearer ${TOKEN_A}` }, ...o });
@@ -508,13 +556,15 @@ const CASES = {
       w.deps.repo = { ...w.repo, async getDecision(d) { const r = await orig(d); if (w.calls.authRounds === round) { w.hooks.clock = value; w.trace.push(`clock:moved@round${round}`); } return r; } };
     };
     for (const [comp, m] of Object.entries(deadlines)) {
-      for (const round of [1, 3]) {
+      for (const round of [1, 2, 3]) {
         // (a) tepat di batas (equality) -> 403, nol byte, tanpa 200.
         { const w = world(); m(w.docs); setup(w, round, () => GE); const res = await run(f, w);
           const o = outcomeOf(w);
-          const okOutcome = round === 1 ? (w.audits.length === 0) : (o?.outcome === 'denied_at_final_check' && o.bytesHandedToTransport === 0 && w.flags.iterClosed);
+          const okOutcome = round === 1 ? (w.audits.length === 0)
+            : round === 2 ? (o?.outcome === 'denied_at_revalidation' && o.bytesHandedToTransport === 0 && w.calls.bytesOpen === 0)
+            : (o?.outcome === 'denied_at_final_check' && o.bytesHandedToTransport === 0 && w.flags.iterClosed);
           const ok = res.status === 403 && body(res).length === 0 && !w.trace.includes('res:head:200') && !w.trace.includes('res:byte') && okOutcome;
-          const exp = round === 1 ? 'DENY 403, 0 byte, no 200, no audit' : 'DENY 403, 0 byte, no 200, denied_at_final_check';
+          const exp = round === 1 ? 'DENY 403, 0 byte, no 200, no audit' : round === 2 ? 'DENY 403, 0 byte, no 200, denied_at_revalidation' : 'DENY 403, 0 byte, no 200, denied_at_final_check';
           rec('F01', `${comp} = now (expiry during final lookup, round ${round})`, exp, ok ? exp : `status=${res.status} outcome=${o?.outcome}`, { bytes: body(res).length, trace: w.trace.join('>') });
           assert.ok(ok, `F01/${comp}/eq/r${round} trace ${w.trace.join('>')}`); }
         // (b) 1 ms sebelum batas -> 200 bila semua syarat sah.
@@ -526,10 +576,10 @@ const CASES = {
     }
     // (c) jam rusak setelah lookup -> 503, nol byte.
     for (const [v, c] of Object.entries({ NaN: () => NaN, string: () => 'now', throws: () => { throw new Error('clock'); }, Infinity: () => Infinity })) {
-      for (const round of [1, 3]) {
+      for (const round of [1, 2, 3]) {
         const w = world(); setup(w, round, c); const res = await run(f, w);
         const o = outcomeOf(w);
-        const okOutcome = round === 1 ? w.audits.length === 0 : (o?.outcome === 'denied_at_final_check' && w.flags.iterClosed);
+        const okOutcome = round === 1 ? w.audits.length === 0 : round === 2 ? (o?.outcome === 'denied_at_revalidation' && w.calls.bytesOpen === 0) : (o?.outcome === 'denied_at_final_check' && w.flags.iterClosed);
         const ok = res.status === 503 && body(res).length === 0 && !w.trace.includes('res:head:200') && okOutcome;
         rec('F01', `clock-${v} after final lookup (round ${round})`, 'DENY 503, 0 byte', ok ? 'DENY 503, 0 byte' : `status=${res.status}`, { bytes: body(res).length });
         assert.ok(ok, `F01/clock-${v}/r${round} trace ${w.trace.join('>')}`);
@@ -555,10 +605,11 @@ const CASES = {
       const o = outs[0] || {};
       const iEnd = w.trace.indexOf('res:end');
       const iOut = w.trace.indexOf('audit:delivery_outcome:sent');
-      const listenersClean = ['finish', 'close'].every((ev) => res.listenerCount(ev) === 0);
+      const ls = listenerState(res);
+      const listenersClean = ls.ok && res.unhandled === 0;
       const ok = check(res, o) && outs.length === 1 && logOuts.length === 1 && o.bytesHandedToTransport === CONTENT.length
         && o.clientReceipt === 'unconfirmed' && iEnd >= 0 && iOut > iEnd && listenersClean && w.calls.bytesOpen === 1;
-      rec('F02', v, 'outcome tepat sekali, setelah end, listener bersih, clientReceipt=unconfirmed', ok ? 'outcome tepat sekali, setelah end, listener bersih, clientReceipt=unconfirmed' : `outcome=${o.outcome} n=${outs.length}/${logOuts.length} clean=${listenersClean}`, { bytes: o.bytesHandedToTransport, trace: w.trace.join('>') });
+      rec('F02', v, 'outcome tepat sekali, setelah end, listener milik proxy = 1 sink error, unhandled 0, clientReceipt=unconfirmed', ok ? 'outcome tepat sekali, setelah end, listener milik proxy = 1 sink error, unhandled 0, clientReceipt=unconfirmed' : `outcome=${o.outcome} n=${outs.length}/${logOuts.length} clean=${ls.desc} unhandled=${res.unhandled}`, { bytes: o.bytesHandedToTransport, trace: w.trace.join('>') });
       assert.ok(ok, `F02/${v} outcome=${o.outcome} trace ${w.trace.join('>')}`);
     }
     // ACK outcome gagal pada jalur selesai -> tanpa pengiriman ulang.
@@ -570,6 +621,62 @@ const CASES = {
         && ev.filter((e) => e === 'outcome_unrecorded').length === 1 && !ev.includes('outcome_recorded');
       rec('F02', `finish + outcome ack=${mode}`, '200 once, outcome_unrecorded, no resend', ok ? '200 once, outcome_unrecorded, no resend' : `chunks=${res.chunks.length} log=${ev.join(',')}`, { bytes: body(res).length });
       assert.ok(ok, `F02/ack-${mode}`);
+    }
+  },
+  // ---------- F03 (S11/R4): lifecycle finalizer idempoten untuk error/close asinkron ----------
+  async F03(f) {
+    const C40 = CONTENT.subarray(0, 40);
+    const T = { drainTimeoutMs: 150, sourceTimeoutMs: 150, cleanupTimeoutMs: 40, finishTimeoutMs: 150 };
+    // [resOpts, opts, setup(w), expected outcome, bytes, extra check, expectedSourceCleanup]
+    const vs = {
+      '(a) error saat write=false sebelum drain': [{ backpressure: 'error' }, T, () => {}, 'transport_error', 40, (res) => res.destroyed && !res.ended && res.status === 200, 'closed'],
+      '(b1) error saat iter.next tertunda': [{ afterFirstWrite: 'error' }, T, (w) => { w.hooks.source = { items: [C40, 'PENDING'], ret: 'ok' }; }, 'transport_error', 40, (res) => res.destroyed && !res.ended, 'closed'],
+      '(b2) close saat iter.next tertunda': [{ afterFirstWrite: 'close' }, T, (w) => { w.hooks.source = { items: [C40, 'PENDING'], ret: 'ok' }; }, 'client_disconnected', 40, (res) => !res.ended, 'closed'],
+      '(c) writeHead melempar': [{ writeHeadThrows: true }, T, () => {}, 'transport_head_failed', 0, (res, w) => res.status === null && !w.trace.includes('res:byte'), 'closed'],
+      '(d1) potongan pertama tidak valid': [{}, T, (w) => { w.hooks.source = { items: [42], ret: 'ok' }; }, 'source_invalid_chunk', 0, (res, w) => res.status === 503 && !w.trace.includes('res:head:200'), 'closed'],
+      '(d2) potongan tengah tidak valid': [{}, T, (w) => { w.hooks.source = { items: [C40, { not: 'bytes' }], ret: 'ok' }; }, 'source_invalid_chunk', 40, (res) => res.destroyed && !res.ended, 'closed'],
+      '(f1) cleanup sumber melempar': [{ afterFirstWrite: 'close' }, T, (w) => { w.hooks.source = { items: [C40, 'PENDING'], ret: 'throw' }; }, 'client_disconnected', 40, (res) => !res.ended, 'failed'],
+      '(f2) cleanup sumber macet (berbatas)': [{ afterFirstWrite: 'close' }, T, (w) => { w.hooks.source = { items: [C40, 'PENDING'], ret: 'hang' }; }, 'client_disconnected', 40, (res) => !res.ended, 'timeout'],
+      '(g) sumber tidak kunjung selesai (residual terukur)': [{}, T, (w) => { w.hooks.source = { items: [C40, 'PENDING'], ret: 'ok' }; }, 'source_stalled', 40, (res) => res.destroyed && !res.ended, 'closed'],
+    };
+    for (const [v, [ro, opts, setup, want, bytes, extra, cleanup]] of Object.entries(vs)) {
+      const w = world(); setup(w);
+      const t0 = Date.now();
+      const res = await run(f, w, req(), ro, opts);
+      const elapsed = Date.now() - t0;
+      await new Promise((r) => setTimeout(r, 5));
+      res.emit('error'); // error susulan setelah finalisasi harus terserap sink milik proxy
+      const o = outcomeOf(w) || {};
+      const sent = w.trace.filter((x) => x === 'audit:delivery_outcome:sent').length;
+      const ls = listenerState(res);
+      const ok = o.outcome === want && o.bytesHandedToTransport === bytes && body(res).length === bytes && o.serverCompleted === false
+        && o.clientReceipt === 'unconfirmed' && o.sourceCleanup === cleanup && sent === 1 && res.unhandled === 0 && ls.ok
+        && w.calls.bytesOpen === 1 && res.chunks.length <= 1 && elapsed < 2000 && extra(res, w);
+      const exp = `${want}, ${bytes} byte, cleanup=${cleanup}, outcome 1x, unhandled 0`;
+      rec('F03', v, exp, ok ? exp : `outcome=${o.outcome} bytes=${o.bytesHandedToTransport} cleanup=${o.sourceCleanup} sent=${sent} unhandled=${res.unhandled} ${ls.desc}`, { bytes: o.bytesHandedToTransport, trace: w.trace.join('>') });
+      assert.ok(ok, `F03/${v} outcome=${o.outcome} cleanup=${o.sourceCleanup} unhandled=${res.unhandled} ${ls.desc} trace ${w.trace.join('>')}`);
+    }
+    // (e) error lalu close berurutan + ACK outcome gagal: outcome dikirim tepat sekali, unrecorded, tanpa kirim ulang.
+    for (const mode of ['throw', 'ok-false', 'hang']) {
+      const w = world(); w.hooks.outcomeMode = mode;
+      const res = await run(f, w, req(), { backpressure: 'error-then-close' }, { ...T, auditTimeoutMs: 30 });
+      await new Promise((r) => setTimeout(r, 5));
+      const ev = logEvents(w);
+      const sent = w.trace.filter((x) => x === 'audit:delivery_outcome:sent').length;
+      const ok = res.status === 200 && res.chunks.length === 1 && w.calls.bytesOpen === 1 && sent === 1 && res.unhandled === 0
+        && ev.filter((e) => e === 'outcome_unrecorded').length === 1 && !ev.includes('outcome_recorded') && w.flags.iterClosed && listenerState(res).ok;
+      rec('F03', `(e) error→close + outcome ack=${mode}`, 'outcome 1x unrecorded, 40 byte, no resend, unhandled 0', ok ? 'outcome 1x unrecorded, 40 byte, no resend, unhandled 0' : `sent=${sent} log=${ev.join(',')} unhandled=${res.unhandled}`, { bytes: body(res).length });
+      assert.ok(ok, `F03/e/${mode} trace ${w.trace.join('>')}`);
+    }
+    // (h) listener platform tidak disentuh; jalur sukses tetap server_completed.
+    {
+      const platform = { close: () => {}, error: () => {} };
+      const w = world(); const res = await run(f, w, req(), { platform });
+      await new Promise((r) => setTimeout(r, 5));
+      const ls = listenerState(res, platform); const o = outcomeOf(w) || {};
+      const ok = o.outcome === 'server_completed' && o.sourceCleanup === 'not_needed' && ls.ok && res.unhandled === 0;
+      rec('F03', '(h) listener platform utuh + server_completed', 'platform listeners kept, own = 1 error sink', ok ? 'platform listeners kept, own = 1 error sink' : `${o.outcome} ${ls.desc}`, { bytes: o.bytesHandedToTransport });
+      assert.ok(ok, `F03/h ${ls.desc}`);
     }
   },
 };
@@ -591,7 +698,8 @@ const NEGATIVE = [
   ['NC4 ACK outcome diabaikan (selalu dianggap tercatat)', () => mutantFactory('recorded = !!ack && ack.ok === true;', 'recorded = true;'), ['R1']],
   ['NC5 validasi final setelah potongan pertama dihapus', () => mutantFactory('const scope3 = await authz();', 'const scope3 = intent;'), ['R2']],
   ['NC6 cap waktu lama (jam dibaca sebelum lookup)', () => mutantFactory('clock: now });', 'clock: ((t0) => () => t0)(now()) });'), ['F01']],
-  ['NC7 end() dianggap finish', () => mutantFactory('const fin = await endAndWaitFinish(res);', "const fin = (res.end(), 'finish');"), ['F02']],
+  ['NC7 end() dianggap finish', () => mutantFactory('const fin = await endAndWaitFinish(res, lc);', "const fin = (res.end(), 'finish');"), ['F02']],
+  ['NC8 penanganan error lifecycle dihapus', () => mutantFactory("res.on('error', onError);", ''), ['F03']],
 ];
 for (const [name, mk, ids, wrap] of NEGATIVE) {
   test(name, async () => {

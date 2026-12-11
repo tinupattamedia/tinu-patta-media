@@ -5,10 +5,10 @@ Status: **PRODUCTION HOLD — mock lokal saja.** Tidak ada deploy, Console, bill
 | Berkas | Isi |
 |---|---|
 | `firebase/proxy/download-proxy.mjs` | Handler proxy (GET saja) dengan dependensi tersuntik: `clock`, `verifyToken`, `repo` (5 dokumen), `audit`, `bytes`, `newCorrelationId`, `log` |
-| `firebase/proxy/test/download-proxy.test.mjs` | Uji P01–P14 + R1/R2/R4/R5 (revisi review ChatGPT 7542855582) + F01/F02 (closure review 7574287782) + 7 kontrol negatif (mutan). Jumlah baris matriks dihitung otomatis di job summary CI. Identitas `SYN-*`, byte fixture inert |
+| `firebase/proxy/test/download-proxy.test.mjs` | Uji P01–P14 + R1/R2/R4/R5 (revisi review ChatGPT 7542855582) + F01/F02 (closure review 7574287782) + F03 lifecycle (checkpoint 7609833926) + 8 kontrol negatif (mutan). Jumlah baris matriks dihitung otomatis di job summary CI. Identitas `SYN-*`, byte fixture inert |
 | `firebase/package.json` | `npm test` menjalankan suite proxy dulu, lalu suite rules emulator yang sudah ada. `npm run test:proxy` untuk proxy saja |
 
-## Alur per permintaan (revisi R1–R7 10 Des 2026; F01/F02 11 Des 2026)
+## Alur per permintaan (revisi R1–R7 10 Des 2026; F01/F02 11 Des 2026; F03 12 Des 2026)
 
 1. Tujuh dependensi wajib ada **dan bertipe benar** (`clock`, `verifyToken`, `newCorrelationId`, `log` = fungsi; `repo` = 5 fungsi; `audit.record`; `bytes.open`). Tidak → 503, nol byte (P05, R5). Jam yang menghasilkan nilai bukan angka hingga atau melempar → 503.
 2. Metode selain `GET` → **405 + `Allow: GET`**. `Range` dan seluruh header kondisional (`If-Range`, `If-Match`, `If-None-Match`, `If-Modified-Since`, `If-Unmodified-Since`) → **403** berdasarkan kebijakan OSC (bukan 416). Tidak pernah 206/304 (P11, R3).
@@ -25,7 +25,9 @@ Status: **PRODUCTION HOLD — mock lokal saja.** Tidak ada deploy, Console, bill
 13. Outcome mencatat hal terpisah: `bytesHandedToTransport` (byte diserahkan ke transport), `endRequested` (`res.end()` dipanggil), `serverCompleted` (**F02:** hanya setelah event `finish` atau `writableFinished === true`, bukan sekadar `end()`), dan `clientReceipt: 'unconfirmed'`. Listener `finish`/`close`/`error` dipasang sebelum `end()`, hasil diputuskan tepat sekali, listener dibersihkan, dan batas waktu `finishTimeoutMs`. Hasil non-sukses: `client_disconnected_before_finish`, `transport_error_before_finish`, `transport_finish_timeout`, `transport_end_failed` (respons di-destroy, iterator ditutup). **Proxy tidak pernah mengklaim penerimaan klien**; outcome sukses bernama `server_completed`, bukan `delivered` (R4).
 14. **Outcome tercatat hanya bila ack `ok === true`** (R1). `false`/`null`/`undefined`/ACK rusak/exception/timeout = `outcome_unrecorded` di log operasional, pada semua jalur (`server_completed`, `denied_at_revalidation`, `source_failed`, `denied_at_final_check`, putus/gagal transport). Kegagalan pencatatan outcome **tidak** memicu pengiriman ulang dan tidak mengubah status respons.
 15. Log operasional hanya `{corr, event, code, bytes}` (P13). Tolak seragam 403 untuk case milik orang lain dan case tidak ada (P03).
-16. Tanpa cache: setiap unduhan = audit intent baru + **15 lookup (3×5)** (P01, P10).
+16. **F03 — satu lifecycle finalizer idempoten** setelah intent di-ack. Pengamatan transport milik proxy (`error`, `close`) dipasang **sebelum** validasi #2, `writeHead`, dan `write`. Setiap penantian (`iter.next()`, `drain`, `finish`) berbatas waktu (`sourceTimeoutMs`, `drainTimeoutMs`, `finishTimeoutMs`) dan dibangunkan oleh `error`/`close` asinkron, sehingga tidak ada `error` tanpa listener yang melempar di luar promise. `writeHead` melempar → `transport_head_failed` (0 byte, tanpa 200). Potongan bukan `Buffer`/`Uint8Array`/`string` → `source_invalid_chunk` (sebelum `writeHead` untuk potongan pertama). `iter.next()` tidak kunjung selesai → `source_stalled`. Error/close selama streaming → `transport_error` / `client_disconnected`. Exception tak terduga → `exception_before_first_byte` / `exception_partial`. Finalizer menghentikan byte baru, menutup iterator dengan batas `cleanupTimeoutMs` (`sourceCleanup`: `closed`/`failed`/`timeout`/`not_needed`), men-destroy respons yang belum selesai, lalu mengirim audit outcome **tepat sekali** (atau `outcome_unrecorded`). Tidak ada 200 baru atau pengiriman ulang.
+17. **Kepemilikan listener (F03):** setelah finalisasi, listener `drain`/`finish`/`close` milik proxy = 0. **Tepat satu** listener `error` milik proxy (ditandai `LIFECYCLE_OWNED`) sengaja tetap terpasang sebagai sink agar `error` susulan tidak menjatuhkan proses. Ini residual yang dinyatakan, bukan "semua listener bersih". Listener platform tidak pernah dilepas (uji F03 (h)).
+18. Tanpa cache: setiap unduhan = audit intent baru + **15 lookup (3×5)** (P01, P10).
 
 ## Kontrol negatif
 
@@ -38,10 +40,15 @@ Status: **PRODUCTION HOLD — mock lokal saja.** Tidak ada deploy, Console, bill
 | NC5 | Validasi final #3 dihapus (`scope3 = intent`) | R2 |
 | NC6 | Cap waktu lama: jam dibaca sekali sebelum lookup (`clock: now` → nilai beku) | F01 (batas tepat saat lookup final) |
 | NC7 | `res.end()` dianggap `finish` | F02 (`close` sebelum `finish`) |
+| NC8 | Pengamatan `error` lifecycle dihapus (`res.on('error', onError)`) | F03 (a): `error` saat backpressure menjadi unhandled dan penantian tidak terbangun → outcome `transport_stalled`, `unhandled=2` |
 
 Mutan dibuat dari teks sumber saat uji berjalan; kode produksi tidak punya flag "unsafe". Setiap mutan wajib membuat uji terkait **gagal pada assertion keamanan**: titik mutasi diverifikasi ada sebelum impor, dan penolakan hanya diterima bila berupa `AssertionError` (error setup/sintaks membuat kontrol negatif gagal). `SHOW_NC=1` mencetak assertion yang gagal per mutan.
 
 ## Batasan yang tetap berlaku
+
+- **Sumber yang tidak kunjung selesai (F03 (g), residual terukur):** proxy berhenti menunggu setelah `sourceTimeoutMs` (bawaan 30 dtk) dan cleanup setelah `cleanupTimeoutMs` (bawaan 5 dtk). Untuk async generator yang sedang tertunda, `return()` mengantre di belakang `next()` yang macet, jadi cleanup dapat berakhir `timeout` dan sumber tetap menggantung di luar kendali proxy. Hasil itu dicatat di `sourceCleanup`, bukan disembunyikan.
+- **Sink `error` milik proxy** tetap terpasang selama objek respons hidup (satu per respons).
+- Mock EventEmitter menghitung `error` tanpa listener sebagai `unhandled` (di Node nyata akan melempar). Perilaku stream HTTP/TCP nyata tetap belum dibuktikan.
 
 - **Race sisa (P09/R2/S12) — dinyatakan eksplisit:** validasi final memperkecil jendela hingga antara selesainya validasi #3 dan `writeHead`, tetapi **tidak** membuat pencabutan atomik. Pencabutan yang terjadi setelah validasi #3 (termasuk selama streaming) tidak menghentikan respons yang sedang berjalan. Salinan yang sudah diterima klien **tidak bisa ditarik kembali**. Ini perlu safeguard kontrak/operasional, bukan janji teknis.
 - **Race lookup nonatomik (F01):** lima lookup tidak dibaca dalam satu transaksi; dokumen bisa berubah di antara lookup. Jam dibaca setelah lookup terakhir sehingga kedaluwarsa tidak terlewati, tetapi pencabutan di antara lookup hanya dibatasi oleh validasi #2/#3, tidak dihilangkan.
