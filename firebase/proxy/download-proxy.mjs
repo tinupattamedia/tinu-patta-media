@@ -52,11 +52,13 @@ class Deny extends Error {
   constructor(status, code) { super(code); this.status = status; this.code = code; }
 }
 
-function withTimeout(promise, ms) {
+// Promise yang kalah race tetap punya handler (Promise.race memasangnya), jadi penolakan susulan
+// setelah timeout tidak menjadi unhandled rejection (F04 butir 5).
+function withTimeout(promise, ms, code = 'audit_timeout') {
   let t;
   return Promise.race([
     Promise.resolve(promise).finally(() => clearTimeout(t)),
-    new Promise((_, rej) => { t = setTimeout(() => rej(new Deny(503, 'audit_timeout')), ms); }),
+    new Promise((_, rej) => { t = setTimeout(() => rej(new Deny(503, code)), ms); }),
   ]);
 }
 
@@ -117,6 +119,8 @@ export function createDownloadProxy(deps, opts = {}) {
   const finishTimeoutMs = opts.finishTimeoutMs ?? 30000;
   const sourceTimeoutMs = opts.sourceTimeoutMs ?? 30000;
   const cleanupTimeoutMs = opts.cleanupTimeoutMs ?? 5000;
+  // F04 butir 2: setiap validasi (5 lookup) berbatas waktu; repositori macet = gagal tertutup.
+  const repoTimeoutMs = opts.repoTimeoutMs ?? 5000;
 
   function emptyResponse(res, status, extra = {}) {
     res.writeHead(status, { ...DENY_HEADERS, 'Content-Length': '0', ...extra });
@@ -181,6 +185,9 @@ export function createDownloadProxy(deps, opts = {}) {
   //   terpasang sebagai sink (ditandai LIFECYCLE_OWNED) agar 'error' susulan tidak menjatuhkan proses.
   //   Ini residual yang terdokumentasi dan diuji: tepat satu listener 'error' milik proxy per respons.
   // - Listener milik platform tidak pernah disentuh.
+  // F04 butir 3: bila pemasangan listener melempar, error dilempar ke pemanggil (yang mencatat
+  // outcome 'lifecycle_attach_failed' tepat sekali). Listener 'error' dipasang lebih dulu sehingga
+  // kegagalan memasang 'close' tetap meninggalkan sink 'error'.
   function createLifecycle(res) {
     const st = { error: false, closed: false, done: false };
     let waiter = null;
@@ -193,7 +200,8 @@ export function createDownloadProxy(deps, opts = {}) {
     res.on('close', onClose);
     return {
       st,
-      aborted: () => st.error || st.closed || res.destroyed === true,
+      // F04 butir 1/2: socket yang sudah tertutup sebelum listener terpasang juga dihitung putus.
+      aborted: () => st.error || st.closed || res.destroyed === true || res.socket?.destroyed === true,
       transportOutcome: (suffix = '') => (st.error ? `transport_error${suffix}` : `client_disconnected${suffix}`),
       wait(p, timeoutMs) {
         if (st.error || st.closed) return Promise.resolve({ kind: 'transport' });
@@ -222,7 +230,9 @@ export function createDownloadProxy(deps, opts = {}) {
     } finally { try { res.off('finish', onFinish); } catch { /* abaikan */ } }
   }
 
-  // F03: konversi potongan. Potongan tidak valid (bukan Buffer/Uint8Array/string) = gagal.
+  // F03 + F04 butir 4: konversi potongan. Diterima: string, Uint8Array (termasuk Buffer), ArrayBuffer.
+  // Ditolak (source_invalid_chunk): typed array lain (mis. Uint16Array), DataView, SharedArrayBuffer,
+  // angka, objek, null.
   function toBuf(v) {
     if (typeof v === 'string' || v instanceof Uint8Array || v instanceof ArrayBuffer) return Buffer.from(v);
     throw new TypeError('invalid_chunk');
@@ -259,15 +269,20 @@ export function createDownloadProxy(deps, opts = {}) {
       const uid = claims.uid;
       const authz = () => authorize(deps.repo, { uid, caseId, fileId, version: ver, clock: now });
 
-      // Validasi #1 (P03–P06): otorisasi hidup 5 dokumen.
-      const scope = await authz();
+      // Validasi #1 (P03–P06): otorisasi hidup 5 dokumen, berbatas waktu (belum ada intent -> tanpa outcome).
+      const scope = await withTimeout(authz(), repoTimeoutMs, 'repo_timeout');
 
       // P01/P07: audit intent diakui sebelum byte pertama.
       const intent = { type: 'delivery_intent', corr, at: now(), principalUid: uid, crewUid: scope.crewUid, caseId, fileId, version: ver, decisionRef: scope.decisionRef };
       await auditGate(intent);
 
       // F03: satu lifecycle finalizer idempoten untuk SEMUA jalur setelah intent diakui.
-      const lc = createLifecycle(res);
+      // F04 butir 3: pemasangan listener gagal -> outcome tetap dicatat tepat sekali, 503, nol byte.
+      let lc;
+      try { lc = createLifecycle(res); } catch {
+        await auditOutcome(corr, { at: safeAt(), outcome: 'lifecycle_attach_failed', bytesHandedToTransport: 0, endRequested: false, serverCompleted: false, clientReceipt: 'unconfirmed', sourceCleanup: 'not_needed' });
+        throw new Deny(503, 'lifecycle');
+      }
       let iter = null, handed = 0, endRequested = false;
       const finalize = async (outcome, serverCompleted = false) => {
         if (lc.st.done) return; // tepat sekali
@@ -280,23 +295,31 @@ export function createDownloadProxy(deps, opts = {}) {
         lc.detach();
         await auditOutcome(corr, { at: safeAt(), outcome, bytesHandedToTransport: handed, endRequested, serverCompleted, clientReceipt: 'unconfirmed', sourceCleanup });
       };
+      // F04 butir 1: putus sebelum byte pertama dibedakan menurut penyebab transport
+      // ('transport_error_before_first_byte' vs 'client_disconnected_before_first_byte').
+      // Tanpa header/byte; respons yang belum di-destroy dihentikan setelah outcome diputuskan.
+      const abortBeforeFirstByte = async () => {
+        await finalize(lc.transportOutcome('_before_first_byte'));
+        try { if (!res.headersSent && typeof res.destroy === 'function' && !res.destroyed) res.destroy(); } catch { /* abaikan */ }
+      };
 
       try {
         // Validasi #2 (P09): setelah ack intent, sebelum membuka sumber byte.
-        let scope2;
-        try {
-          scope2 = await authz();
-          if (!sameScope(scope2, intent)) throw new Deny(403, 'scope_changed');
-        } catch (e) {
+        // F04 butir 2: dibangunkan oleh error/close transport dan berbatas repoTimeoutMs.
+        const v2 = await lc.wait(() => authz(), repoTimeoutMs);
+        if (v2.kind === 'transport') { await abortBeforeFirstByte(); return; }
+        if (v2.kind === 'timeout') { await finalize('revalidation_stalled'); throw new Deny(503, 'repo_timeout'); }
+        const scope2 = v2.kind === 'value' ? v2.value : null;
+        if (v2.kind === 'threw' || !sameScope(scope2, intent)) {
           await finalize('denied_at_revalidation');
-          throw e;
+          throw v2.kind === 'threw' ? v2.err : new Deny(403, 'scope_changed');
         }
 
         // Sumber byte: lokasi dari scope server. Potongan pertama disiapkan (dan dikonversi) sebelum writeHead.
         const ref = { crewUid: scope2.crewUid, caseId: scope2.caseId, fileId: scope2.fileId, version: scope2.version };
         try { iter = deps.bytes.open(ref)[Symbol.asyncIterator](); } catch { await finalize('source_failed'); throw new Deny(503, 'source'); }
         const r1 = await lc.wait(() => iter.next(), sourceTimeoutMs);
-        if (r1.kind === 'transport') { await finalize('client_disconnected_before_first_byte'); return; }
+        if (r1.kind === 'transport') { await abortBeforeFirstByte(); return; }
         if (r1.kind === 'timeout') { await finalize('source_stalled'); throw new Deny(503, 'source'); }
         if (r1.kind === 'threw' || !r1.value || typeof r1.value !== 'object') { await finalize('source_failed'); throw new Deny(503, 'source'); }
         let step = r1.value, buf = null;
@@ -306,16 +329,18 @@ export function createDownloadProxy(deps, opts = {}) {
 
         // Validasi #3 (R2): FINAL, setelah potongan pertama siap dan sebelum writeHead/byte pertama.
         // Scope final wajib identik dengan audit intent dan referensi sumber byte.
-        try {
-          const scope3 = await authz();
-          if (!sameScope(scope3, intent) || !sameScope(scope3, { ...ref, decisionRef: intent.decisionRef })) throw new Deny(403, 'scope_changed');
-        } catch (e) {
+        // F04 butir 2: dibangunkan oleh error/close transport dan berbatas repoTimeoutMs.
+        const v3 = await lc.wait(() => authz(), repoTimeoutMs);
+        if (v3.kind === 'transport') { await abortBeforeFirstByte(); return; }
+        if (v3.kind === 'timeout') { await finalize('final_check_stalled'); throw new Deny(503, 'repo_timeout'); }
+        const scope3 = v3.kind === 'value' ? v3.value : null;
+        if (v3.kind === 'threw' || !sameScope(scope3, intent) || !sameScope(scope3, { ...ref, decisionRef: intent.decisionRef })) {
           await finalize('denied_at_final_check');
-          throw e;
+          throw v3.kind === 'threw' ? v3.err : new Deny(403, 'scope_changed');
         }
 
         // R4: klien sudah putus sebelum byte pertama -> jangan kirim header/byte.
-        if (lc.aborted()) { await finalize('client_disconnected_before_first_byte'); return; }
+        if (lc.aborted()) { await abortBeforeFirstByte(); return; }
 
         try {
           res.writeHead(200, {

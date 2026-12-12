@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, mkdirSync, writeFileSync, appendFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import http from 'node:http';
 import { createDownloadProxy as realFactory, LIFECYCLE_OWNED } from '../download-proxy.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -52,8 +53,18 @@ function world() {
     if (hooks.repoThrow === k) throw new Error('backend');
     if (k === 'user' && hooks.repoThrowOnRound === calls.authRounds) throw new Error('backend');
   };
+  // F04: repositori tertunda/macet pada putaran validasi tertentu (1, 2, 3) + kait per putaran.
+  const late = (ms) => new Promise((_, rej) => setTimeout(() => { trace.push('late:reject'); rej(new Error('late')); }, ms));
   const repo = {
-    async getUser(u) { calls.repo++; calls.authRounds++; trace.push('repo:user'); maybeThrow('user'); return clone(docs.users[u]); },
+    getUser(u) {
+      calls.repo++; calls.authRounds++; trace.push('repo:user');
+      const round = calls.authRounds;
+      if (hooks.onRepoRound) hooks.onRepoRound(round);
+      if (hooks.repoHangOnRound === round) { trace.push('repo:hang'); return new Promise(() => {}); }
+      if (hooks.repoLateThrowOnRound === round) { trace.push('repo:late'); return late(hooks.lateMs ?? 80); }
+      try { maybeThrow('user'); } catch (e) { return Promise.reject(e); }
+      return Promise.resolve(clone(docs.users[u]));
+    },
     async getConfig() { calls.repo++; trace.push('repo:config'); maybeThrow('config'); return clone(docs.config); },
     async getCase(c) { calls.repo++; trace.push('repo:case'); maybeThrow('case'); return clone(docs.cases[c]); },
     async getGrant(cr, p, c) { calls.repo++; trace.push('repo:grant'); maybeThrow('grant'); return clone(docs.grants[`${cr}/${p}/${c}`]); },
@@ -63,6 +74,7 @@ function world() {
     ok: async () => ({ ok: true }), false: async () => false, null: async () => null, undefined: async () => undefined,
     'ok-false': async () => ({ ok: false }), 'malformed-ok-string': async () => ({ ok: 'true' }), 'malformed-empty': async () => ({}),
     throw: async () => { throw new Error('sink down'); }, hang: () => new Promise(() => {}),
+    'late-throw': () => late(hooks.lateMs ?? 80),
   };
   const deps = {
     repo,
@@ -94,6 +106,7 @@ function world() {
     bytes: {
       open(ref) {
         calls.bytesOpen++; trace.push('bytes:open');
+        if (hooks.onOpen) hooks.onOpen();
         // F03: sumber berskrip (iterator manual) untuk next() tertunda, potongan tidak valid, dan cleanup gagal/macet.
         if (hooks.source) {
           const sc = hooks.source; let i = 0;
@@ -103,12 +116,14 @@ function world() {
               if (it === undefined) { flags.iterClosed = true; return Promise.resolve({ done: true, value: undefined }); }
               if (it === 'PENDING') { trace.push('bytes:pending'); return new Promise(() => {}); }
               if (it === 'THROW') return Promise.reject(new Error('source'));
+              if (it === 'LATE_THROW') return late(hooks.lateMs ?? 80);
               return Promise.resolve({ done: false, value: it });
             },
             return() {
               trace.push('bytes:return');
               if (sc.ret === 'throw') return Promise.reject(new Error('cleanup failed'));
               if (sc.ret === 'hang') return new Promise(() => {});
+              if (sc.ret === 'late-throw') return late(hooks.lateMs ?? 80);
               flags.iterClosed = true; trace.push('bytes:closed');
               return Promise.resolve({ done: true, value: undefined });
             },
@@ -137,7 +152,7 @@ function mockRes(trace, opts = {}) {
   let writes = 0, pressured = false;
   const res = {
     status: null, headers: null, chunks: [], ended: false, destroyed: false, headersSent: false, unhandled: 0,
-    on(ev, fn) { (listeners[ev] ||= []).push({ fn, once: false }); return this; },
+    on(ev, fn) { if (opts.onThrows === ev) throw new Error(`on(${ev}) failed`); (listeners[ev] ||= []).push({ fn, once: false }); return this; },
     once(ev, fn) { (listeners[ev] ||= []).push({ fn, once: true }); return this; },
     off(ev, fn) { const i = (listeners[ev] || []).findIndex((x) => x.fn === fn); if (i >= 0) listeners[ev].splice(i, 1); return this; },
     emit(ev) {
@@ -207,6 +222,7 @@ const req = (o = {}) => ({ method: 'GET', url: URL_OK, headers: { Authorization:
 
 async function run(factory, w, r = req(), resOpts, opts) {
   const res = mockRes(w.trace, resOpts);
+  w.res = res;
   if (resOpts?.disconnect === 'beforeFirst') w.hooks.onFirstChunk = async () => { res.destroyed = true; };
   await factory(w.deps, opts)(r, res);
   return res;
@@ -679,9 +695,152 @@ const CASES = {
       assert.ok(ok, `F03/h ${ls.desc}`);
     }
   },
+  // ---------- F04 (closure review ChatGPT 7646351724): klarifikasi terfokus, fixture sintetis ----------
+  async F04(f) {
+    const C40 = CONTENT.subarray(0, 40);
+    const T = { drainTimeoutMs: 150, sourceTimeoutMs: 40, cleanupTimeoutMs: 40, finishTimeoutMs: 150, repoTimeoutMs: 40, auditTimeoutMs: 40 };
+    const unhandledRejections = [];
+    const onUR = (e) => unhandledRejections.push(String(e?.message || e));
+    process.on('unhandledRejection', onUR);
+    const emitLater = (w, ev) => setImmediate(() => { if (ev === 'close') w.res.destroyed = true; w.res.emit(ev); });
+    const both = (w) => setImmediate(() => { w.res.emit('error'); w.res.destroyed = true; w.res.emit('close'); });
+    try {
+      // [butir, resOpts, opts, setup(w), outcome, status, bytes, sourceCleanup, bytesOpen, extra]
+      const vs = {
+        '1a error saat potongan pertama tertunda': [1, {}, T, (w) => { w.hooks.source = { items: ['PENDING'], ret: 'ok' }; w.hooks.onOpen = () => emitLater(w, 'error'); }, 'transport_error_before_first_byte', null, 0, 'closed', 1],
+        '1b close saat potongan pertama tertunda': [1, {}, T, (w) => { w.hooks.source = { items: ['PENDING'], ret: 'ok' }; w.hooks.onOpen = () => emitLater(w, 'close'); }, 'client_disconnected_before_first_byte', null, 0, 'closed', 1],
+        '1c error lalu close sebelum byte pertama': [1, {}, T, (w) => { w.hooks.source = { items: ['PENDING'], ret: 'ok' }; w.hooks.onOpen = () => both(w); }, 'transport_error_before_first_byte', null, 0, 'closed', 1],
+        '2a close saat validasi #2 (repo tertunda)': [2, {}, T, (w) => { w.hooks.repoHangOnRound = 2; w.hooks.onRepoRound = (r) => { if (r === 2) emitLater(w, 'close'); }; }, 'client_disconnected_before_first_byte', null, 0, 'not_needed', 0],
+        '2b error saat validasi #2 (repo tertunda)': [2, {}, T, (w) => { w.hooks.repoHangOnRound = 2; w.hooks.onRepoRound = (r) => { if (r === 2) emitLater(w, 'error'); }; }, 'transport_error_before_first_byte', null, 0, 'not_needed', 0],
+        '2c close saat validasi #3 (repo tertunda)': [2, {}, T, (w) => { w.hooks.repoHangOnRound = 3; w.hooks.onRepoRound = (r) => { if (r === 3) emitLater(w, 'close'); }; }, 'client_disconnected_before_first_byte', null, 0, 'closed', 1],
+        '2d error saat validasi #3 (repo tertunda)': [2, {}, T, (w) => { w.hooks.repoHangOnRound = 3; w.hooks.onRepoRound = (r) => { if (r === 3) emitLater(w, 'error'); }; }, 'transport_error_before_first_byte', null, 0, 'closed', 1],
+        '2e close sinkron saat validasi #2 (repo selesai normal)': [2, {}, T, (w) => { w.hooks.onRepoRound = (r) => { if (r === 2) { w.res.destroyed = true; w.res.emit('close'); } }; }, 'client_disconnected_before_first_byte', null, 0, 'not_needed', 0],
+        '2f repo macet validasi #2 tanpa event transport': [2, {}, T, (w) => { w.hooks.repoHangOnRound = 2; }, 'revalidation_stalled', 503, 0, 'not_needed', 0],
+        '2g repo macet validasi #3 tanpa event transport': [2, {}, T, (w) => { w.hooks.repoHangOnRound = 3; }, 'final_check_stalled', 503, 0, 'closed', 1],
+        '3a res.on(error) melempar setelah intent': [3, { onThrows: 'error' }, T, () => {}, 'lifecycle_attach_failed', 503, 0, 'not_needed', 0],
+        '3b res.on(close) melempar setelah intent': [3, { onThrows: 'close' }, T, () => {}, 'lifecycle_attach_failed', 503, 0, 'not_needed', 0],
+        '4a ArrayBuffer (dua potongan)': [4, {}, T, (w) => { w.hooks.source = { items: [C40.buffer.slice(C40.byteOffset, C40.byteOffset + 40), new Uint8Array(CONTENT.subarray(40)).buffer], ret: 'ok' }; }, 'server_completed', 200, CONTENT.length, 'not_needed', 1],
+        '4b Uint16Array ditolak': [4, {}, T, (w) => { w.hooks.source = { items: [new Uint16Array(4)], ret: 'ok' }; }, 'source_invalid_chunk', 503, 0, 'closed', 1],
+        '4c DataView ditolak': [4, {}, T, (w) => { w.hooks.source = { items: [new DataView(new ArrayBuffer(8))], ret: 'ok' }; }, 'source_invalid_chunk', 503, 0, 'closed', 1],
+        '4d SharedArrayBuffer ditolak': [4, {}, T, (w) => { w.hooks.source = { items: [new SharedArrayBuffer(8)], ret: 'ok' }; }, 'source_invalid_chunk', 503, 0, 'closed', 1],
+        '5a next() menolak terlambat sebelum byte pertama': [5, {}, T, (w) => { w.hooks.source = { items: ['LATE_THROW'], ret: 'ok' }; }, 'source_stalled', 503, 0, 'closed', 1],
+        '5b next() menolak terlambat saat streaming + return() menolak terlambat': [5, {}, T, (w) => { w.hooks.source = { items: [C40, 'LATE_THROW'], ret: 'late-throw' }; }, 'source_stalled', 200, 40, 'timeout', 1],
+        '5c repo menolak terlambat (validasi #2)': [5, {}, T, (w) => { w.hooks.repoLateThrowOnRound = 2; }, 'revalidation_stalled', 503, 0, 'not_needed', 0],
+        '5d repo menolak terlambat (validasi #3)': [5, {}, T, (w) => { w.hooks.repoLateThrowOnRound = 3; }, 'final_check_stalled', 503, 0, 'closed', 1],
+        '5e ACK outcome menolak terlambat': [5, {}, T, (w) => { w.hooks.outcomeMode = 'late-throw'; }, null, 200, CONTENT.length, null, 1],
+      };
+      for (const [v, [item, ro, opts, setup, want, status, bytes, cleanup, opened]] of Object.entries(vs)) {
+        const w = world(); setup(w);
+        const before = unhandledRejections.length;
+        const t0 = Date.now();
+        const res = await run(f, w, req(), ro, opts);
+        const elapsed = Date.now() - t0;
+        await new Promise((r) => setTimeout(r, 120)); // biarkan penolakan susulan (80 ms) terjadi
+        res.emit('error'); // error susulan setelah finalisasi
+        await new Promise((r) => setTimeout(r, 5));
+        const sent = w.trace.filter((x) => x === 'audit:delivery_outcome:sent').length;
+        const ev = logEvents(w);
+        const outLogs = ev.filter((e) => e.startsWith('outcome_')).length;
+        const o = outcomeOf(w) || {};
+        let ok, actual;
+        if (want === null) { // 5e: outcome tidak tercatat, tetap 1x, tanpa kirim ulang
+          ok = res.status === 200 && body(res).equals(CONTENT) && sent === 1 && outLogs === 1 && ev.includes('outcome_unrecorded') && w.calls.bytesOpen === 1;
+          actual = `status=${res.status} sent=${sent} log=${ev.join(',')}`;
+        } else {
+          const own = (e) => res.listeners(e).filter((fn) => fn[LIFECYCLE_OWNED] === true).length;
+          const ownErrWant = ro.onThrows === 'error' ? 0 : 1;
+          const listenersOk = own('error') === ownErrWant && own('close') === 0 && res.listenerCount('drain') === 0 && res.listenerCount('finish') === 0;
+          ok = o.outcome === want && o.bytesHandedToTransport === bytes && body(res).length === bytes && res.status === status
+            && o.sourceCleanup === cleanup && o.clientReceipt === 'unconfirmed' && sent === 1 && outLogs === 1 && w.calls.bytesOpen === opened
+            && res.unhandled === (ro.onThrows === 'error' ? 1 : 0) && listenersOk && elapsed < 1500
+            && (status === null ? (!w.trace.some((x) => x.startsWith('res:head')) && res.destroyed) : true)
+            && (want === 'server_completed' ? o.serverCompleted === true : o.serverCompleted === false);
+          actual = `outcome=${o.outcome} status=${res.status} bytes=${o.bytesHandedToTransport} cleanup=${o.sourceCleanup} sent=${sent} open=${w.calls.bytesOpen} unhandled=${res.unhandled} ownErr=${own('error')} ownClose=${own('close')}`;
+        }
+        const newUR = unhandledRejections.length - before;
+        ok = ok && newUR === 0;
+        const exp = want === null ? '200 1x, outcome_unrecorded 1x, no resend, unhandledRejection 0'
+          // 3a: bila res.on('error') sendiri melempar, sink tidak bisa dipasang -> error susulan tetap unhandled (residual, dicatat).
+          : `${want}, status ${status ?? 'none (no head)'}, ${bytes} byte, cleanup=${cleanup}, outcome 1x, unhandled ${ro.onThrows === 'error' ? '1 (residual: sink tidak terpasang)' : 0}, unhandledRejection 0`;
+        rec('F04', `(${item}) ${v}`, exp, ok ? exp : `${actual} unhandledRejection=${newUR}`, { bytes: body(res).length, trace: w.trace.join('>') });
+        assert.ok(ok, `F04/${v} ${actual} UR=${newUR} trace ${w.trace.join('>')}`);
+      }
+      // (1) validasi #1 macet: belum ada intent -> 503, tanpa audit apa pun, tanpa sumber.
+      { const w = world(); w.hooks.repoHangOnRound = 1; const res = await run(f, w, req(), {}, T);
+        const ok = res.status === 503 && body(res).length === 0 && w.trace.filter((x) => x.startsWith('audit:')).length === 0 && w.calls.bytesOpen === 0;
+        rec('F04', '(2) repo macet validasi #1 (sebelum intent)', 'DENY 503, 0 byte, no audit, no source', ok ? 'DENY 503, 0 byte, no audit, no source' : `status=${res.status}`, { bytes: 0 });
+        assert.ok(ok, 'F04/v1-hang'); }
+    } finally {
+      process.off('unhandledRejection', onUR);
+    }
+  },
 };
 
 for (const [id, fn] of Object.entries(CASES)) test(id, () => fn(realFactory));
+
+// ---------- F04 butir 6: HTTP loopback Node.js nyata (127.0.0.1, port acak, fixture sintetis) ----------
+// Melengkapi mock EventEmitter: http.ServerResponse + socket TCP lokal sungguhan. Tanpa jaringan luar.
+test('F04-HTTP loopback', async () => {
+  const T = { drainTimeoutMs: 500, sourceTimeoutMs: 400, cleanupTimeoutMs: 100, finishTimeoutMs: 500, repoTimeoutMs: 200, auditTimeoutMs: 200 };
+  const unhandledRejections = [];
+  const onUR = (e) => unhandledRejections.push(String(e?.message || e));
+  process.on('unhandledRejection', onUR);
+  try {
+    const C40 = CONTENT.subarray(0, 40);
+    // [setup(w, ctl), clientMode, outcome, status klien, byte diterima klien, byte diserahkan, sourceCleanup, bytesOpen]
+    const vs = {
+      'L1 sukses (finish nyata)': [() => {}, 'read', 'server_completed', 200, CONTENT.length, CONTENT.length, 'not_needed', 1],
+      'L2 klien putus saat potongan pertama tertunda': [(w, ctl) => { w.hooks.source = { items: ['PENDING'], ret: 'ok' }; w.hooks.onOpen = () => ctl.abort(); }, 'abort', 'client_disconnected_before_first_byte', null, 0, 0, 'closed', 1],
+      'L3 klien putus setelah potongan pertama': [(w) => { w.hooks.source = { items: [C40, 'PENDING'], ret: 'ok' }; }, 'abort-on-data', 'client_disconnected', 200, 40, 40, 'closed', 1],
+      'L4 klien putus saat validasi #2 (repo tertunda)': [(w, ctl) => { w.hooks.repoHangOnRound = 2; w.hooks.onRepoRound = (r) => { if (r === 2) ctl.abort(); }; }, 'abort', 'client_disconnected_before_first_byte', null, 0, 0, 'not_needed', 0],
+      'L5 klien putus saat validasi #3 (repo tertunda)': [(w, ctl) => { w.hooks.repoHangOnRound = 3; w.hooks.onRepoRound = (r) => { if (r === 3) ctl.abort(); }; }, 'abort', 'client_disconnected_before_first_byte', null, 0, 0, 'closed', 1],
+      'L6 repo macet validasi #3 (klien menunggu)': [(w) => { w.hooks.repoHangOnRound = 3; }, 'read', 'final_check_stalled', 503, 0, 0, 'closed', 1],
+      'L7 sumber menolak terlambat saat streaming': [(w) => { w.hooks.source = { items: [C40, 'LATE_THROW'], ret: 'late-throw' }; w.hooks.lateMs = 600; }, 'read-tolerant', 'source_stalled', 200, 40, 40, 'timeout', 1],
+    };
+    for (const [v, [setup, mode, want, cStatus, cBytes, handed, cleanup, opened]] of Object.entries(vs)) {
+      const w = world();
+      let handlerP = null, serverRes = null;
+      const handle = realFactory(w.deps, T);
+      const server = http.createServer((rq, rs) => { serverRes = rs; handlerP = handle(rq, rs); });
+      await new Promise((r) => server.listen(0, '127.0.0.1', r));
+      const { port } = server.address();
+      const client = { status: null, bytes: 0, error: null };
+      const ctl = { abort: () => {} };
+      setup(w, ctl);
+      await new Promise((resolve) => {
+        const cr = http.request({ host: '127.0.0.1', port, path: URL_OK, method: 'GET', headers: { Authorization: `Bearer ${TOKEN_A}` }, agent: false }, (resp) => {
+          client.status = resp.statusCode;
+          resp.on('data', (d) => { client.bytes += d.length; if (mode === 'abort-on-data') cr.destroy(); });
+          resp.on('end', resolve);
+          resp.on('error', (e) => { client.error = e.code || 'error'; resolve(); });
+          resp.on('close', resolve);
+        });
+        ctl.abort = () => setImmediate(() => cr.destroy());
+        cr.on('error', (e) => { client.error = e.code || 'error'; resolve(); });
+        cr.on('close', resolve);
+        cr.end();
+      });
+      const t0 = Date.now();
+      while (!handlerP && Date.now() - t0 < 1000) await new Promise((r) => setTimeout(r, 5));
+      await handlerP;
+      await new Promise((r) => setTimeout(r, w.hooks.lateMs ? w.hooks.lateMs + 100 : 150));
+      await new Promise((r) => server.close(r));
+      const o = outcomeOf(w) || {};
+      const sent = w.trace.filter((x) => x === 'audit:delivery_outcome:sent').length;
+      const own = (e) => serverRes.listeners(e).filter((fn) => fn[LIFECYCLE_OWNED] === true).length;
+      const ok = o.outcome === want && o.bytesHandedToTransport === handed && o.sourceCleanup === cleanup && o.clientReceipt === 'unconfirmed'
+        && client.status === cStatus && client.bytes === cBytes && sent === 1 && w.calls.bytesOpen === opened
+        && own('error') === 1 && own('close') === 0 && unhandledRejections.length === 0
+        && (want === 'server_completed' ? o.serverCompleted === true : o.serverCompleted === false);
+      const exp = `${want}, klien status ${cStatus ?? 'none'} / ${cBytes} byte, diserahkan ${handed}, cleanup=${cleanup}, outcome 1x, sink error 1, unhandledRejection 0`;
+      const actual = `outcome=${o.outcome} client=${client.status}/${client.bytes}/${client.error} handed=${o.bytesHandedToTransport} cleanup=${o.sourceCleanup} sent=${sent} open=${w.calls.bytesOpen} ownErr=${own('error')} ownClose=${own('close')} UR=${unhandledRejections.length}`;
+      rec('F04-HTTP', v, exp, ok ? exp : actual, { bytes: client.bytes, trace: w.trace.join('>') });
+      assert.ok(ok, `F04-HTTP/${v} ${actual} trace ${w.trace.join('>')}`);
+    }
+  } finally {
+    process.off('unhandledRejection', onUR);
+  }
+});
 
 // ---------- kontrol negatif: mutan WAJIB membuat uji gagal ----------
 async function mutantFactory(find, replace) {
@@ -693,13 +852,16 @@ const cachedRepo = (r) => { const memo = new Map(); const out = {}; for (const k
 
 const NEGATIVE = [
   ['NC1 audit-before-send dipatahkan (audit tidak ditunggu)', () => mutantFactory('await auditGate(intent);', 'auditGate(intent).catch(() => {});'), ['P01', 'P07']],
-  ['NC2 validasi ulang dihapus', () => mutantFactory('scope2 = await authz();', 'scope2 = scope;'), ['P09']],
+  ['NC2 validasi ulang dihapus', () => mutantFactory('const v2 = await lc.wait(() => authz(), repoTimeoutMs);', "const v2 = { kind: 'value', value: scope };"), ['P09']],
   ['NC3 lookup hidup dipatahkan (repo di-cache)', async () => realFactory, ['P04'], cachedRepo],
   ['NC4 ACK outcome diabaikan (selalu dianggap tercatat)', () => mutantFactory('recorded = !!ack && ack.ok === true;', 'recorded = true;'), ['R1']],
-  ['NC5 validasi final setelah potongan pertama dihapus', () => mutantFactory('const scope3 = await authz();', 'const scope3 = intent;'), ['R2']],
+  ['NC5 validasi final setelah potongan pertama dihapus', () => mutantFactory('const v3 = await lc.wait(() => authz(), repoTimeoutMs);', "const v3 = { kind: 'value', value: { ...intent } };"), ['R2']],
   ['NC6 cap waktu lama (jam dibaca sebelum lookup)', () => mutantFactory('clock: now });', 'clock: ((t0) => () => t0)(now()) });'), ['F01']],
   ['NC7 end() dianggap finish', () => mutantFactory('const fin = await endAndWaitFinish(res, lc);', "const fin = (res.end(), 'finish');"), ['F02']],
   ['NC8 penanganan error lifecycle dihapus', () => mutantFactory("res.on('error', onError);", ''), ['F03']],
+  ['NC9 penyebab putus sebelum byte pertama disamakan', () => mutantFactory("await finalize(lc.transportOutcome('_before_first_byte'));", "await finalize('client_disconnected_before_first_byte');"), ['F04']],
+  ['NC10 event transport saat validasi #2 diabaikan', () => mutantFactory("if (v2.kind === 'transport') { await abortBeforeFirstByte(); return; }", "if (v2.kind === 'transport') { /* diabaikan */ }"), ['F04']],
+  ['NC11 kegagalan pasang listener tanpa outcome', () => mutantFactory('try { lc = createLifecycle(res); } catch {', "try { lc = createLifecycle(res); } catch { throw new Deny(503, 'lifecycle');"), ['F04']],
 ];
 for (const [name, mk, ids, wrap] of NEGATIVE) {
   test(name, async () => {
