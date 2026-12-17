@@ -16,6 +16,9 @@ for a, b, lines in sc["segs"]:
         nxt = "d%d" % n; n += 1
         parts.append("[%s]drawtext=fontfile=%s:text='%s':fontsize=66:fontcolor=white:box=1:boxcolor=black@0.6:boxborderw=22:x=(w-text_w)/2:y=%d:enable='between(t,%s,%s)'[%s]" % (cur, F, esc(ln), y, a, b, nxt))
         cur = nxt
+if sc.get("badge"):
+    parts.append("[%s]drawtext=fontfile=%s:text='%s':fontsize=48:fontcolor=black:box=1:boxcolor=yellow@0.95:boxborderw=18:x=(w-text_w)/2:y=260[vb]" % (cur, F, esc(sc["badge"])))
+    cur = "vb"
 parts.append("[%s]drawtext=fontfile=%s:text='%s':fontsize=52:fontcolor=yellow:borderw=4:bordercolor=black:x=(w-text_w)/2:y=1700:enable='gte(t,%s)'[vm]" % (cur, F, esc(handle), dur - 4))
 parts.append("[0:v]scale=1080:1920,setsar=1,fps=30,format=yuv420p[c]")
 parts.append("[vm]format=yuv420p[vf]")
