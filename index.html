@@ -176,9 +176,10 @@ dialog#installHelp p{font-size:16px}
       <p data-i18n="hero_p">PT Osher Samudra Crewing (OSC) menempatkan awak kapal dan tenaga kerja untuk pemilik dan operator kapal. Kami membangun SDM maritim dengan visi jangka panjang, konsistensi, dan kemitraan yang dapat dipercaya.</p>
       <div class="btns">
         <a data-i18n="partner" class="btn" href="/perusahaan/" data-door="emp">Bermitra dengan OSC</a>
-        <a data-i18n="cv" class="btn ghost" href="mailto:recruitment@osc-crew.com?subject=Lamaran%20Crew%20OSC">Kirim CV</a>
+        <a data-i18n="hero_candidate" class="btn ghost" href="/jalur-pelaut/" data-door="seafarer">Jalur kandidat pelaut</a>
         <button class="btn ghost install" type="button"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="margin-right:8px"><path fill="currentColor" d="M12 3a1 1 0 0 1 1 1v9.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-5 5a1 1 0 0 1-1.4 0l-5-5a1 1 0 1 1 1.4-1.4l3.3 3.3V4a1 1 0 0 1 1-1zM5 19h14a1 1 0 1 1 0 2H5a1 1 0 1 1 0-2z"/></svg><span data-i18n="install">Pasang Aplikasi OSC</span></button>
       </div>
+      <p><a data-i18n="hero_shore_candidate" href="/shore-based/kandidat/" data-door="shore-candidate" style="color:#fff;text-decoration:underline">Informasi kandidat tenaga kerja darat</a></p>
     </div>
     <div class="plate drift"><img src="img/logo.png" alt="Logo PT Osher Samudra Crewing" width="520" height="455"></div>
   </div>
@@ -346,6 +347,8 @@ const EN = {
 "h1": "The right crew, from Balikpapan to your fleet",
 "hero_p": "PT Osher Samudra Crewing (OSC) supplies seafarers and manpower to shipowners, principals and ship operators. We build maritime human capital with a long-term vision, consistency and partnerships you can trust.",
 "partner": "Partner with OSC",
+"hero_candidate": "Seafarer candidate pathway",
+"hero_shore_candidate": "Onshore candidate information",
 "svc_h": "OSC services",
 "svc_lead": "We connect shipowners and principals with ready-to-work crew and personnel, from Balikpapan to fleets around the world.",
 "svc1_h": "Crew placement",
@@ -395,6 +398,8 @@ const setLang = l => {
   i18nEls.forEach(el => { const k = el.dataset.i18n; el.innerHTML = (l === 'en' && EN[k]) ? EN[k] : el.dataset.idText; });
   document.querySelectorAll('a[data-i18n="nav_cert"]').forEach(a => { a.setAttribute('href', l === 'en' ? '/en/seafarer-certification/' : '/sertifikasi-pelaut/'); });
   document.querySelectorAll('a[data-door="emp"]').forEach(a => { a.setAttribute('href', l === 'en' ? '/en/employers/' : '/perusahaan/'); });
+  document.querySelectorAll('a[data-door="seafarer"], a[data-i18n="nav_seafarer"]').forEach(a => { a.setAttribute('href', l === 'en' ? '/en/seafarer-pathway/' : '/jalur-pelaut/'); });
+  document.querySelectorAll('a[data-door="shore-candidate"]').forEach(a => { a.setAttribute('href', l === 'en' ? '/en/shore-based/candidates/' : '/shore-based/kandidat/'); });
   document.querySelectorAll('.lang button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === l)));
   document.querySelectorAll('.fallback p').forEach(p => { p.textContent = T[l].fallback; });
   document.querySelectorAll('.fallback .btn').forEach(a => { a.textContent = T[l].open + a.dataset.name; });
