@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex, follow">
-<title>Cari Kerja OSC — Lowongan Maritim dari Sumber Resmi | PT Osher Samudra Crewing</title>
-<meta name="description" content="Ringkasan lowongan maritim dan pendukung pelayaran dari situs resmi pemberi kerja dan Karirhub Kemnaker. Lamar langsung di situs resmi; OSC tidak memungut biaya.">
+<meta name="robots" content="index, follow">
+<title>Cari Kerja OSC — Lowongan Pelaut &amp; Tenaga Kerja Maritim | PT Osher Samudra Crewing</title>
+<meta name="description" content="Lowongan pelaut dan tenaga kerja maritim dari PT Osher Samudra Crewing, Balikpapan. Daftar gratis di Portal OSC dan lamar langsung ke OSC — tanpa biaya.">
 <link rel="canonical" href="https://osc-crew.com/cari-kerja/">
 <link rel="alternate" hreflang="id" href="https://osc-crew.com/cari-kerja/">
 <link rel="alternate" hreflang="en" href="https://osc-crew.com/en/find-a-job/">
 <link rel="alternate" hreflang="x-default" href="https://osc-crew.com/cari-kerja/">
 <link rel="icon" href="/favicon.ico">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Cari Kerja OSC — Lowongan Maritim dari Sumber Resmi | PT Osher Samudra Crewing">
-<meta property="og:description" content="Ringkasan lowongan maritim dan pendukung pelayaran dari situs resmi pemberi kerja dan Karirhub Kemnaker. Lamar langsung di situs resmi; OSC tidak memungut biaya.">
+<meta property="og:title" content="Cari Kerja OSC — Lowongan Pelaut &amp; Tenaga Kerja Maritim | PT Osher Samudra Crewing">
+<meta property="og:description" content="Lowongan pelaut dan tenaga kerja maritim dari PT Osher Samudra Crewing, Balikpapan. Daftar gratis di Portal OSC dan lamar langsung ke OSC — tanpa biaya.">
 <meta property="og:url" content="https://osc-crew.com/cari-kerja/">
 <meta property="og:locale" content="id_ID">
 <meta property="og:image" content="https://osc-crew.com/img/logo-osc-600.png">
@@ -81,17 +81,22 @@ nav ul a:focus-visible,.card:focus-visible{outline:3px solid var(--royal);outlin
 /* A11Y-NAV-01: menu atas tidak menempel di layar < 1280px (menu berbaris banyak menutupi fokus/isi); desktop tetap menempel */
 @media (max-width:1279.98px){nav{position:static}html{scroll-padding-top:0}}
 
+.search{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:10px;margin:18px 0 6px}
+.search input,.search select{font:inherit;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#fff;min-width:0}
 .jobs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
 .job{background:#fff;border:1px solid var(--line);border-left:4px solid var(--gold);border-radius:12px;padding:16px}
-.job h3{margin:0 0 6px;font-size:18px;color:var(--navy)}
-.job dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 10px;margin:8px 0 12px;font-size:15px}
-.job dt{color:var(--mute)}.job dd{margin:0;overflow-wrap:anywhere}
-.tag{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.03em;padding:3px 9px;border-radius:20px;background:var(--card);color:var(--navy);margin-right:6px}
-.tag.l{background:#e7f0ff}.tag.d{background:#eef6ec}
-.src{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.src .box{margin:0}
-@media(max-width:900px){.jobs,.src{grid-template-columns:minmax(0,1fr)}}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}</style>
+.job h3{margin:6px 0;font-size:18px}.job h3 a{color:var(--navy)}
+.job dl,.facts{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;margin:8px 0 12px;font-size:15px}
+.job dt,.facts dt{color:var(--mute)}.job dd,.facts dd{margin:0;overflow-wrap:anywhere}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:20px;background:#e7f0ff;color:var(--navy);margin-right:6px}
+.tag.d{background:#eef6ec}
+.empty{background:#fff;border:1px dashed var(--navy);border-radius:14px;padding:22px}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.cols .box{margin:0}
+.closed{display:none}
+@media(max-width:900px){.jobs,.cols,.search{grid-template-columns:minmax(0,1fr)}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+</style>
 </head>
 <body>
 <nav aria-label="Menu utama"><div class="wrap">
@@ -101,80 +106,29 @@ nav ul a:focus-visible,.card:focus-visible{outline:3px solid var(--royal);outlin
 </div></nav>
 
 <header class="band hero"><div class="wrap">
-  <p class="crumb"><a href="/">Beranda</a> › <a href="/jalur-pelaut/">Jalur Pelaut</a> › Cari Kerja OSC</p>
+  <p class="crumb"><a href="/">Beranda</a> › Cari Kerja</p>
   <div class="k">PT Osher Samudra Crewing · Balikpapan</div>
   <h1>Cari Kerja OSC</h1>
-  <p>Ringkasan lowongan maritim dan pendukung pelayaran yang kami temukan di situs resmi pemberi kerja dan Karirhub Kemnaker. Semua lamaran dikirim langsung di situs resmi masing-masing.</p>
+  <p>Lowongan pelaut dan tenaga kerja maritim yang dikelola langsung oleh PT Osher Samudra Crewing. Lamar ke OSC melalui Portal OSC — gratis, tanpa perantara.</p>
 </div></header>
 <main>
 <section class="band" id="lowongan"><div class="wrap">
-  <div class="notice" role="note"><strong>Penting:</strong> OSC <strong>tidak</strong> menerima lamaran, <strong>tidak</strong> memungut biaya, dan <strong>bukan</strong> perwakilan perekrutan perusahaan yang tercantum. Data diambil dari sumber resmi dan dicek terakhir <strong>26 Des 2026</strong>; status dan persyaratan dapat berubah, jadi pastikan kembali di situs resmi sebelum melamar.</div>
-  <div class="rule" style="margin-top:24px"></div>
-  <h2>Lowongan aktif (9)</h2>
-  <div class="jobs">
-<article class="job"><span class="tag l">Kapal / laut</span><span class="tag">Karirhub Kemnaker</span>
-<h3>2nd Engineer – Masinis 2 (ATT IV, Management Level), kapal Tug &amp; Barge</h3>
-<dl><dt>Perusahaan</dt><dd>PT Trans Logistik Perkasa</dd><dt>Lokasi</dt><dd>Kota Palembang, Sumatera Selatan</dd><dt>Batas lamaran</dt><dd>19 Feb 2027</dd></dl>
-<a class="btn" href="https://karirhub.kemnaker.go.id/lowongan-dalam-negeri/lowongan/2nd-engineer---masinis-2att-iv---management-level-01a296e7-3e13-7164-8435-20e93b54fead" rel="noreferrer">Lamar di situs resmi<span class="sr"> — 2nd Engineer – Masinis 2 (ATT IV, Management Level), kapal Tug &amp; Barge, PT Trans Logistik Perkasa</span></a>
-</article>
-<article class="job"><span class="tag d">Darat / kantor</span><span class="tag">ELPI Recruitment</span>
-<h3>Corporate Affairs &amp; Compliance Specialist</h3>
-<dl><dt>Perusahaan</dt><dd>PT Pelayaran Nasional Ekalya Purnamasari</dd><dt>Lokasi</dt><dd>Surabaya (Head Office)</dd><dt>Batas lamaran</dt><dd>31 Des 2026</dd></dl>
-<a class="btn" href="https://recruitment.elpi.co.id/job/ae97cfbe-6e5f-41a1-9390-725ecc673805" rel="noreferrer">Lamar di situs resmi<span class="sr"> — Corporate Affairs &amp; Compliance Specialist, PT Pelayaran Nasional Ekalya Purnamasari</span></a>
-</article>
-<article class="job"><span class="tag d">Darat / kantor</span><span class="tag">ELPI Recruitment</span>
-<h3>General Affair Superintendent</h3>
-<dl><dt>Perusahaan</dt><dd>PT Pelayaran Nasional Ekalya Purnamasari</dd><dt>Lokasi</dt><dd>Sanipah Site, Kalimantan Timur</dd><dt>Batas lamaran</dt><dd>31 Des 2026</dd></dl>
-<a class="btn" href="https://recruitment.elpi.co.id/job/83365a74-5044-44ba-8875-7dcc07657d3f" rel="noreferrer">Lamar di situs resmi<span class="sr"> — General Affair Superintendent, PT Pelayaran Nasional Ekalya Purnamasari</span></a>
-</article>
-<article class="job"><span class="tag d">Darat / kantor</span><span class="tag">ELPI Recruitment</span>
-<h3>Corporate Technical Specialist</h3>
-<dl><dt>Perusahaan</dt><dd>PT Pelayaran Nasional Ekalya Purnamasari</dd><dt>Lokasi</dt><dd>Samarinda Site</dd><dt>Batas lamaran</dt><dd>7 Jan 2027</dd></dl>
-<a class="btn" href="https://recruitment.elpi.co.id/job/33d9defa-f3e3-4ad0-9d51-2e1375aa5b62" rel="noreferrer">Lamar di situs resmi<span class="sr"> — Corporate Technical Specialist, PT Pelayaran Nasional Ekalya Purnamasari</span></a>
-</article>
-<article class="job"><span class="tag d">Darat / kantor</span><span class="tag">ELPI Recruitment</span>
-<h3>Fleet Manager</h3>
-<dl><dt>Perusahaan</dt><dd>PT Pelayaran Nasional Ekalya Purnamasari</dd><dt>Lokasi</dt><dd>Sanipah Site, Kalimantan Timur</dd><dt>Batas lamaran</dt><dd>14 Jan 2027</dd></dl>
-<a class="btn" href="https://recruitment.elpi.co.id/job/1c6c5af8-b0d4-4f52-ad35-771f0169220f" rel="noreferrer">Lamar di situs resmi<span class="sr"> — Fleet Manager, PT Pelayaran Nasional Ekalya Purnamasari</span></a>
-</article>
-<article class="job"><span class="tag d">Darat / kantor</span><span class="tag">Karirhub Kemnaker</span>
-<h3>Staff EMKL (Ekspedisi Muatan Kapal Laut)</h3>
-<dl><dt>Perusahaan</dt><dd>PT Artha Samudra Kontindo</dd><dt>Lokasi</dt><dd>Kab. Semarang, Jawa Tengah</dd><dt>Batas lamaran</dt><dd>26 Jan 2027</dd></dl>
-<a class="btn" href="https://karirhub.kemnaker.go.id/lowongan-dalam-negeri/lowongan/staff-emkl-01a21b40-ec58-7307-bb35-5688087c2311" rel="noreferrer">Lamar di situs resmi<span class="sr"> — Staff EMKL (Ekspedisi Muatan Kapal Laut), PT Artha Samudra Kontindo</span></a>
-</article>
-<article class="job"><span class="tag d">Darat / kantor</span><span class="tag">Karirhub Kemnaker</span>
-<h3>Staff Keagenan Kapal</h3>
-<dl><dt>Perusahaan</dt><dd>PT Caputra Bumi Bahari</dd><dt>Lokasi</dt><dd>Kota Denpasar, Bali</dd><dt>Batas lamaran</dt><dd>26 Jan 2027</dd></dl>
-<a class="btn" href="https://karirhub.kemnaker.go.id/lowongan-dalam-negeri/lowongan/staff-keagenan-kapal-01a21d0a-b2e7-739c-94c5-bc73585668b4" rel="noreferrer">Lamar di situs resmi<span class="sr"> — Staff Keagenan Kapal, PT Caputra Bumi Bahari</span></a>
-</article>
-<article class="job"><span class="tag d">Darat / kantor</span><span class="tag">ELPI Recruitment</span>
-<h3>Warehouse &amp; Logistic Superintendent</h3>
-<dl><dt>Perusahaan</dt><dd>PT Pelayaran Nasional Ekalya Purnamasari</dd><dt>Lokasi</dt><dd>Samarinda Site</dd><dt>Batas lamaran</dt><dd>12 Feb 2027</dd></dl>
-<a class="btn" href="https://recruitment.elpi.co.id/job/95e82654-5b4f-457c-9047-707acc32d1d1" rel="noreferrer">Lamar di situs resmi<span class="sr"> — Warehouse &amp; Logistic Superintendent, PT Pelayaran Nasional Ekalya Purnamasari</span></a>
-</article>
-<article class="job"><span class="tag d">Darat / kantor</span><span class="tag">ELPI Recruitment</span>
-<h3>Fleet Manager</h3>
-<dl><dt>Perusahaan</dt><dd>PT Pelayaran Nasional Ekalya Purnamasari</dd><dt>Lokasi</dt><dd>Varita Site</dd><dt>Batas lamaran</dt><dd>20 Feb 2027</dd></dl>
-<a class="btn" href="https://recruitment.elpi.co.id/job/5dd958ff-4156-40a3-b817-7f85e37aa8ca" rel="noreferrer">Lamar di situs resmi<span class="sr"> — Fleet Manager, PT Pelayaran Nasional Ekalya Purnamasari</span></a>
-</article>
-  </div>
-  <p class="note">Lowongan yang melewati batas lamaran dihapus otomatis saat halaman diperbarui. Uraian pekerjaan lengkap tersedia di situs resmi.</p>
+<div class="empty"><h2>Belum ada lowongan aktif saat ini</h2>
+<p>Lowongan OSC diumumkan di halaman ini begitu tersedia dari klien kami. Daftar sekarang di Portal OSC agar profil Anda siap dan tim OSC dapat menghubungi Anda saat ada posisi yang sesuai.</p>
+<div class="btns"><a class="btn" href="/portal/?daftar=crew">Daftar sebagai pelaut</a><a class="btn o" href="/portal/?daftar=darat">Daftar kandidat darat</a></div>
+<p class="note">Pendaftaran gratis. OSC tidak memungut biaya apa pun dari kandidat.</p></div>
 </div></section>
 <section class="band alt"><div class="wrap">
-  <div class="rule"></div><h2 id="sumber">Sumber yang kami pantau</h2>
-  <div class="src">
-<div class="box"><h3>Karirhub Kemnaker</h3><p>Portal kerja resmi pemerintah. Lowongan maritim aktif ditampilkan di atas.</p><p><a href="https://karirhub.kemnaker.go.id/" rel="noreferrer">Buka situs resmi<span class="sr"> — Karirhub Kemnaker</span></a></p></div>
-<div class="box"><h3>ELPI Recruitment</h3><p>Portal rekrutmen resmi ELPI. Lowongan darat aktif ditampilkan di atas; lowongan kru kapal dan lainnya tersedia di situsnya.</p><p><a href="https://recruitment.elpi.co.id/" rel="noreferrer">Buka situs resmi<span class="sr"> — ELPI Recruitment</span></a></p></div>
-<div class="box"><h3>PELNI Karir</h3><p>Portal karier resmi PELNI. Saat dicek belum ada lowongan dibuka; tersedia formulir Drop CV karier laut dan darat di situsnya.</p><p><a href="https://karir.pelni.co.id/" rel="noreferrer">Buka situs resmi<span class="sr"> — PELNI Karir</span></a></p></div>
-<div class="box"><h3>Pertamina e-Recruitment</h3><p>Portal rekrutmen resmi Pertamina. Daftar lowongan hanya terlihat setelah masuk akun di situsnya.</p><p><a href="https://recruitment.pertamina.com/" rel="noreferrer">Buka situs resmi<span class="sr"> — Pertamina e-Recruitment</span></a></p></div>
-<div class="box"><h3>Soechi Group Career</h3><p>Portal karier resmi Soechi. Saat dicek, semua lowongan kapal berlabel 3 tahun lalu, jadi tidak kami tampilkan.</p><p><a href="https://career.soechigroup.com/" rel="noreferrer">Buka situs resmi<span class="sr"> — Soechi Group Career</span></a></p></div>
-  </div>
+  <div class="rule"></div><h2 id="cara">Cara melamar di OSC</h2>
+  <ol class="steps"><li>Buat akun di <a href="/portal/">Portal OSC</a> sebagai pelaut atau kandidat darat.</li><li>Lengkapi profil dan unggah CV serta dokumen yang diminta.</li><li>Pilih lowongan dan kirim lamaran melalui Portal OSC.</li><li>Tim OSC menghubungi kandidat yang sesuai melalui email @osc-crew.com atau WhatsApp resmi OSC.</li></ol>
 </div></section>
-<section class="band"><div class="wrap read">
-  <div class="rule"></div><h2 id="aman">Melamar dengan aman</h2>
-  <ul><li>Lamar hanya melalui situs atau email resmi pemberi kerja yang tercantum di situs resminya.</li><li>Rekrutmen resmi tidak meminta biaya, transfer, atau pembelian tiket untuk tes dan wawancara.</li><li>Jangan kirim kata sandi, OTP, atau data pribadi melalui kanal yang tidak resmi.</li></ul>
-  <p>Ingin menyiapkan karier pelaut? Lihat <a href="/jalur-pelaut/">Jalur Pelaut</a> dan <a href="/sertifikasi-pelaut/">Sertifikasi</a>. Perusahaan yang ingin bekerja sama dengan OSC: <a href="/perusahaan/">Untuk Perusahaan</a>.</p>
-  <p class="note">Nama perusahaan dan merek milik masing-masing pemiliknya; pencantuman tidak berarti kemitraan atau dukungan.</p>
+<section class="band"><div class="wrap">
+  <div class="cols">
+  <div class="box"><h3>Siapkan karier pelaut</h3><p>Pelajari jalur dek dan mesin serta persiapan kompetensi.</p><p><a href="/jalur-pelaut/">Jalur Pelaut</a> · <a href="/sertifikasi-pelaut/">Sertifikasi</a></p></div>
+  <div class="box"><h3>Tenaga kerja darat</h3><p>Informasi pendaftaran kandidat untuk posisi darat.</p><p><a href="/shore-based/kandidat/">Kandidat darat</a></p></div>
+  <div class="box"><h3>Untuk perusahaan</h3><p>Butuh awak kapal atau tenaga kerja? Pasang kebutuhan Anda melalui OSC.</p><p><a href="/perusahaan/">Ajukan kebutuhan tenaga kerja</a></p></div>
+  </div>
+  <div class="notice" role="note" style="margin-top:20px"><strong>Waspada penipuan:</strong> OSC tidak memungut biaya rekrutmen, tidak meminta transfer, dan hanya menghubungi melalui email @osc-crew.com atau WhatsApp resmi OSC 0857-5304-6384.</div>
 </div></section>
 </main>
 <footer><div class="wrap">PT Osher Samudra Crewing · Balikpapan</div></footer>
