@@ -101,7 +101,7 @@ const MAX_FILE = 650 * 1024;
 /* ---------------- Bahasa ---------------- */
 const T = {
 id:{loading:'Memuat…',logout:'Keluar',close:'Tutup',save:'Simpan',saved:'Tersimpan.',cancel:'Batal',
-welcome:'Portal OSC',welcomeP:'Satu tempat untuk calon crew, principal, dan tim OSC: data, dokumen, permintaan crew, interview video call, dan tagihan.',
+welcome:'Portal OSC',welcomeP:'Satu tempat untuk calon crew, principal, kandidat tenaga kerja darat, perusahaan pengguna Shore-Based, dan tim OSC: data, dokumen, permintaan tenaga kerja, interview video call, dan tagihan.',
 login:'Masuk',register:'Daftar',email:'Email',password:'Kata sandi (min. 6 karakter)',google:'Lanjut dengan Google',forgot:'Lupa kata sandi?',resetSent:'Link atur ulang kata sandi sudah dikirim ke email Anda.',
 iam:'Saya mendaftar sebagai',roleCrew:'Calon crew kapal',rolePrincipal:'Principal / pemilik kapal / operator',fullname:'Nama lengkap',phone:'No. WhatsApp',company:'Nama perusahaan',country:'Negara',
 consent:'Saya menyetujui PT Osher Samudra Crewing menyimpan dan memproses data pribadi saya untuk keperluan rekrutmen dan penempatan, sesuai UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi. Data hanya dibagikan kepada principal terkait atas persetujuan OSC.',
@@ -120,9 +120,9 @@ adTitle:'Dasbor Admin OSC',tCrew:'Calon crew',tReq:'Permintaan principal',tInt:'
 setStatus:'Ubah status',adminNote:'Catatan internal OSC',shareTo:'Bagikan ke principal',share:'Bagikan',unshare:'Cabut',sharedWith:'Dibagikan ke',
 schedule:'Jadwalkan interview',when:'Waktu (WITA)',meetLink:'Link Google Meet',makeMeet:'Buat link Meet baru',makeMeetHint:'Klik untuk membuka Google Meet, salin link rapat (meet.google.com/…), lalu tempel di sini.',
 create:'Buat',choose:'Pilih…',newInv:'Buat tagihan',payDirectTitle:'Transfer langsung ke rekening resmi PT Osher Samudra Crewing',payDirectNote:'Tagihan Rp100.000.000 ke atas tidak dibayar melalui payment gateway. Transfer dari rekening bank Anda ke rekening di atas. Sebelum mengirim, pastikan nama penerima yang tampil di bank Anda adalah PT Osher Samudra Crewing, dan cantumkan keterangan tagihan pada berita transfer. OSC tidak pernah mengganti rekening tujuan lewat pesan; bila menerima permintaan seperti itu atau ragu, konfirmasi dulu ke WhatsApp resmi OSC 0857-5304-6384. Seluruh biaya bank (pengirim, perantara/koresponden, dan penerima) ditanggung pengirim; untuk transfer dari luar negeri (SWIFT) gunakan instruksi biaya OUR. Tagihan Rupiah wajib diterima penuh dalam Rupiah: selisih kurs dan biaya konversi ditanggung pengirim, dan kekurangan penerimaan akan ditagihkan kembali. Bukti transfer bukan tanda lunas: tagihan berstatus lunas setelah dana diterima dan diverifikasi OSC.',payDirectAdmin:'Tagihan ≥ Rp100.000.000 wajib transfer langsung: tanpa link Midtrans. Pilih rekening resmi OSC yang sudah terdaftar.',destBank:'Bank tujuan',destAcct:'No. rekening tujuan (a.n. PT Osher Samudra Crewing)',payLinkBlocked:'Link Midtrans hanya untuk tagihan di bawah Rp100.000.000.',destRequired:'Pilih rekening resmi OSC untuk tagihan transfer langsung. Bila belum ada, daftarkan dulu di bagian Rekening resmi OSC.',acctName:'a.n. PT Osher Samudra Crewing',accts:'Rekening resmi OSC (tujuan tagihan ≥ Rp100 juta)',acctsNote:'Hanya rekening atas nama PT Osher Samudra Crewing. Setiap penambahan/perubahan tercatat permanen di log audit. Tagihan yang sudah dibuat menyimpan rekening saat itu dan tidak berubah.',noAccts:'Belum ada rekening terdaftar.',addAcct:'Daftarkan rekening',acctBank:'Bank',acctNum:'Nomor rekening',acctStatus:'Status',acctActive:'Aktif',acctInactive:'Nonaktif',deactivate:'Nonaktifkan',activate:'Aktifkan',destAcctSel:'Rekening tujuan (resmi OSC)',badAcctNum:'Nomor rekening hanya angka (boleh spasi/titik/strip), 6–34 karakter.',vRef:'No. referensi/mutasi bank yang Anda lihat di rekening OSC:',vDate:'Tanggal dana masuk di rekening OSC (YYYY-MM-DD):',vAmt:'Jumlah yang benar-benar masuk (Rp, angka saja):',vMismatch:'Jumlah masuk tidak sama dengan tagihan. Tagihan tidak ditandai lunas.',vConfirm:'Konfirmasi: Anda sudah memeriksa mutasi rekening OSC dan dana sebesar {amt} benar-benar masuk (bukan hanya bukti transfer dari pengirim)?',vBadDate:'Format tanggal harus YYYY-MM-DD.',vBadRef:'Referensi bank harus 4–80 huruf/angka (pemisah boleh spasi, titik, strip).',ownAsk:'Rekening hanya boleh diaktifkan setelah Anda memverifikasi langsung di bank (rekening koran, surat/konfirmasi bank) bahwa rekening ini milik PT Osher Samudra Crewing. Sudah diverifikasi?',ownNote:'Catat dokumen verifikasi kepemilikan (contoh: rekening koran BNI Des 2026, dicek 10/12/2026):',ownShort:'Catatan verifikasi minimal 10 karakter. Rekening tidak disimpan.',revReason:'Alasan pembatalan lunas (tercatat permanen di jurnal; bukti pelunasan lama tetap tersimpan):',revShort:'Alasan minimal 5 karakter.',markPaid:'Tandai lunas',role:'Peran',joined:'Terdaftar',filter:'Filter status',all:'Semua',
-errGeneric:'Terjadi kesalahan. Coba lagi.',name:'Nama',contact:'Kontak',date:'Tanggal',crew:'Crew',principal:'Principal',action:'Aksi',vaNote:'Nomor VA akan terisi otomatis setelah payment gateway tersambung. Sementara bisa diisi manual.',payLink:'Link pembayaran (Midtrans)',payNow:'Bayar sekarang',payLinkHint:'Buat di dashboard.midtrans.com → Payment Link → Create, lalu tempel URL-nya di sini.',badLink:'Link harus diawali https://'},
+errGeneric:'Terjadi kesalahan. Coba lagi.',name:'Nama',contact:'Kontak',date:'Tanggal',crew:'Crew',principal:'Principal',action:'Aksi',vaNote:'Nomor VA akan terisi otomatis setelah payment gateway tersambung. Sementara bisa diisi manual.',payLink:'Link pembayaran (Midtrans)',payNow:'Bayar sekarang',payLinkHint:'Buat di dashboard.midtrans.com → Payment Link → Create, lalu tempel URL-nya di sini.',badLink:'Link harus diawali https://',roleGroupSea:'Pelaut (kapal)',roleGroupShore:'Shore-Based (tenaga kerja darat)',roleDarat:'Kandidat tenaga kerja darat',roleKlien:'Perusahaan pengguna tenaga kerja darat',consentDarat:'Saya menyetujui PT Osher Samudra Crewing menyimpan dan memproses data pribadi saya (profil, kontak, CV dan dokumen pendukung) untuk keperluan rekrutmen tenaga kerja darat (Shore-Based), sesuai UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi. Data hanya dibagikan kepada perusahaan pengguna terkait atas persetujuan OSC. OSC tidak memungut biaya apa pun dari kandidat.',dTitle:'Dasbor Kandidat Darat',dProfile:'Profil & pengalaman kerja',sector:'Bidang / sektor',dPosition:'Jabatan yang diminati',dExp:'Pengalaman kerja (tahun)',lastEmployer:'Perusahaan / tempat kerja terakhir',city:'Kota domisili',education:'Pendidikan terakhir',skills:'Keahlian & sertifikat',dDocs:'Dokumen (CV, ijazah, sertifikat keahlian/K3, surat pengalaman kerja)',dDocsHint:'Format PDF/JPG/PNG, maks. 650 KB per file. Jangan unggah KTP/NIK, NPWP, atau data kesehatan kecuali diminta resmi oleh OSC.',noFee:'OSC tidak memungut biaya apa pun dari kandidat. Waspadai pihak yang meminta uang atas nama OSC.',kTitle:'Dasbor Perusahaan (Shore-Based)',kReqNew:'Ajukan kebutuhan tenaga kerja darat',kPosition:'Jabatan yang dibutuhkan',location:'Lokasi kerja',startDate:'Perkiraan mulai',duration:'Durasi / periode',kCands:'Kandidat darat dari OSC',kNoCand:'Belum ada kandidat darat yang dibagikan OSC.',company2:'Perusahaan',tDarat:'Kandidat darat',tSReq:'Permintaan perusahaan',klien:'Perusahaan',darat:'Kandidat darat',shareToK:'Bagikan ke perusahaan',kPending:'Akun perusahaan Anda menunggu persetujuan OSC. Setelah disetujui dan email terverifikasi, kandidat yang dibagikan OSC akan tampil di sini.',approve:'Setujui',revoke:'Cabut persetujuan',approved:'Disetujui',pending:'Menunggu persetujuan',shareFiles:'Dokumen yang ikut dibagikan',shareNote:'Perusahaan hanya menerima salinan profil terbatas (tanpa email, telepon, catatan) dan dokumen yang Anda pilih. Dokumen yang sudah diunduh perusahaan tidak dapat ditarik kembali.',noApprovedK:'Belum ada perusahaan yang disetujui. Setujui dulu di tab Akun.',maxFiles:'Maksimal 10 dokumen. Hapus dokumen lama sebelum mengunggah yang baru.',myShares:'Dibagikan ke perusahaan',mySharesHint:'Profil ringkas Anda (tanpa email, telepon, dan catatan) dan dokumen yang dipilih OSC terlihat oleh perusahaan berikut. Anda dapat menariknya kapan saja.',withdraw:'Tarik',noShares:'Belum dibagikan ke perusahaan mana pun.',relogin:'Demi keamanan, keluar lalu masuk kembali, kemudian ulangi penghapusan akun (dalam 5 menit).'},
 en:{loading:'Loading…',logout:'Sign out',close:'Close',save:'Save',saved:'Saved.',cancel:'Cancel',
-welcome:'OSC Portal',welcomeP:'One place for crew candidates, principals and the OSC team: profiles, documents, crew requests, video-call interviews and invoices.',
+welcome:'OSC Portal',welcomeP:'One place for crew candidates, principals, onshore candidates, Shore-Based client companies and the OSC team: profiles, documents, manpower requests, video-call interviews and invoices.',
 login:'Sign in',register:'Register',email:'Email',password:'Password (min. 6 characters)',google:'Continue with Google',forgot:'Forgot password?',resetSent:'A password reset link has been sent to your email.',
 iam:'I am registering as',roleCrew:'Seafarer / crew candidate',rolePrincipal:'Principal / shipowner / operator',fullname:'Full name',phone:'WhatsApp number',company:'Company name',country:'Country',
 consent:'I agree that PT Osher Samudra Crewing may store and process my personal data for recruitment and placement purposes, in line with Indonesian Law No. 27 of 2022 on Personal Data Protection. Data is only shared with relevant principals with OSC approval.',
@@ -141,7 +141,7 @@ adTitle:'OSC Admin Dashboard',tCrew:'Crew candidates',tReq:'Principal requests',
 setStatus:'Set status',adminNote:'OSC internal note',shareTo:'Share with principal',share:'Share',unshare:'Revoke',sharedWith:'Shared with',
 schedule:'Schedule interview',when:'Time (WITA, UTC+8)',meetLink:'Google Meet link',makeMeet:'Create new Meet link',makeMeetHint:'Click to open Google Meet, copy the meeting link (meet.google.com/…), then paste it here.',
 create:'Create',choose:'Choose…',newInv:'Create invoice',payDirectTitle:'Direct transfer to the official PT Osher Samudra Crewing bank account',payDirectNote:'Invoices of Rp100,000,000 or more are not paid through a payment gateway. Transfer from your bank account to the account above. Before sending, make sure the beneficiary name shown by your bank is PT Osher Samudra Crewing, and put the invoice reference in the transfer remarks. OSC never changes its destination account by message; if you receive such a request or are unsure, confirm first via the official OSC WhatsApp +62 857-5304-6384. All bank charges (remitting, intermediary/correspondent and beneficiary) are for the payer’s account; for international (SWIFT) transfers please use charge code OUR. Rupiah invoices must be received in full in Rupiah: exchange differences and conversion costs are for the payer’s account, and any shortfall will be re-invoiced. A transfer receipt is not proof of settlement: the invoice is marked paid once OSC has received and verified the funds.',payDirectAdmin:'Invoices of Rp100,000,000 or more must be paid by direct transfer: no Midtrans link. Choose a registered official OSC account.',destBank:'Destination bank',destAcct:'Destination account no. (PT Osher Samudra Crewing)',payLinkBlocked:'Midtrans links are only for invoices below Rp100,000,000.',destRequired:'Choose an official OSC account for a direct-transfer invoice. If none exists, register one first under Official OSC accounts.',acctName:'PT Osher Samudra Crewing',accts:'Official OSC accounts (destination for invoices ≥ Rp100 million)',acctsNote:'Accounts in the name of PT Osher Samudra Crewing only. Every addition/change is permanently recorded in an audit log. Existing invoices keep the account they were created with.',noAccts:'No accounts registered yet.',addAcct:'Register account',acctBank:'Bank',acctNum:'Account number',acctStatus:'Status',acctActive:'Active',acctInactive:'Inactive',deactivate:'Deactivate',activate:'Activate',destAcctSel:'Destination account (official OSC)',badAcctNum:'Account number: digits only (spaces/dots/dashes allowed), 6–34 characters.',vRef:'Bank reference/statement no. you see on the OSC account:',vDate:'Date the funds were credited to the OSC account (YYYY-MM-DD):',vAmt:'Amount actually credited (Rp, digits only):',vMismatch:'The credited amount does not match the invoice. The invoice was not marked as paid.',vConfirm:'Confirm: you have checked the OSC bank statement and {amt} has actually been credited (not just a sender receipt)?',vBadDate:'Date must be YYYY-MM-DD.',vBadRef:'Bank reference must be 4–80 letters/digits (spaces, dots, dashes allowed as separators).',ownAsk:'An account may only be activated after you have verified directly with the bank (statement, bank letter/confirmation) that it belongs to PT Osher Samudra Crewing. Verified?',ownNote:'Record the ownership verification document (e.g. BNI statement Dec 2026, checked 10/12/2026):',ownShort:'Verification note must be at least 10 characters. Account not saved.',revReason:'Reason for reversing the payment (permanently recorded in the journal; the original settlement evidence is kept):',revShort:'Reason must be at least 5 characters.',markPaid:'Mark as paid',role:'Role',joined:'Joined',filter:'Filter status',all:'All',
-errGeneric:'Something went wrong. Please try again.',name:'Name',contact:'Contact',date:'Date',crew:'Crew',principal:'Principal',action:'Action',vaNote:'The VA number will be filled automatically once the payment gateway is connected. For now it can be entered manually.',payLink:'Payment link (Midtrans)',payNow:'Pay now',payLinkHint:'Create it at dashboard.midtrans.com → Payment Link → Create, then paste the URL here.',badLink:'Link must start with https://'}
+errGeneric:'Something went wrong. Please try again.',name:'Name',contact:'Contact',date:'Date',crew:'Crew',principal:'Principal',action:'Action',vaNote:'The VA number will be filled automatically once the payment gateway is connected. For now it can be entered manually.',payLink:'Payment link (Midtrans)',payNow:'Pay now',payLinkHint:'Create it at dashboard.midtrans.com → Payment Link → Create, then paste the URL here.',badLink:'Link must start with https://',roleGroupSea:'Seafarer (vessel)',roleGroupShore:'Shore-Based (onshore workforce)',roleDarat:'Onshore job candidate',roleKlien:'Company hiring onshore workforce',consentDarat:'I agree that PT Osher Samudra Crewing may store and process my personal data (profile, contact details, CV and supporting documents) for onshore (Shore-Based) recruitment, in line with Indonesian Law No. 27 of 2022 on Personal Data Protection. Data is only shared with relevant client companies with OSC approval. OSC does not charge candidates any fee.',dTitle:'Onshore Candidate Dashboard',dProfile:'Profile & work experience',sector:'Field / sector',dPosition:'Position of interest',dExp:'Work experience (years)',lastEmployer:'Last employer / workplace',city:'City of residence',education:'Highest education',skills:'Skills & certificates',dDocs:'Documents (CV, diplomas, skill/HSE certificates, work references)',dDocsHint:'PDF/JPG/PNG, max. 650 KB per file. Do not upload ID cards, tax numbers or health data unless officially requested by OSC.',noFee:'OSC does not charge candidates any fee. Beware of anyone asking for money in OSC\'s name.',kTitle:'Company Dashboard (Shore-Based)',kReqNew:'Submit an onshore manpower request',kPosition:'Position required',location:'Work location',startDate:'Expected start',duration:'Duration / period',kCands:'Onshore candidates from OSC',kNoCand:'OSC has not shared any onshore candidates yet.',company2:'Company',tDarat:'Onshore candidates',tSReq:'Company requests',klien:'Company',darat:'Onshore candidate',shareToK:'Share with company',kPending:'Your company account is awaiting OSC approval. Once approved and your email is verified, candidates shared by OSC will appear here.',approve:'Approve',revoke:'Revoke approval',approved:'Approved',pending:'Awaiting approval',shareFiles:'Documents to share',shareNote:'The company only receives a limited profile copy (no email, phone or notes) and the documents you select. Documents already downloaded by the company cannot be recalled.',noApprovedK:'No approved companies yet. Approve one first in the Accounts tab.',maxFiles:'Maximum 10 documents. Delete an old document before uploading a new one.',myShares:'Shared with companies',mySharesHint:'Your summary profile (without email, phone and notes) and the documents selected by OSC are visible to the companies below. You can withdraw at any time.',withdraw:'Withdraw',noShares:'Not shared with any company yet.',relogin:'For security, sign out and sign in again, then repeat the account deletion (within 5 minutes).'}
 };
 let LANG = 'id';
 try { LANG = localStorage.getItem('osc-lang') || (/^id\b/i.test(navigator.language||'') ? 'id' : 'en'); } catch (e) {}
@@ -152,6 +152,9 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const $ = s => document.querySelector(s);
 const STATUSES = ['baru','disaring','shortlist','interview','diterima','ditolak'];
 const stBadge = s => `<span class="badge ${s==='diterima'?'ok':s==='ditolak'?'bad':s==='baru'?'':'warn'}">${esc(t('st_'+s))}</span>`;
+const SECTORS = ['Maritime & Logistics','Oil, Gas & Offshore','Mining & Energy','Healthcare','Banking & Finance','Industrial Services','Lainnya / Other'];
+const ROLES = ['crew','principal','darat','klien'];
+const ROLE_PRE = (() => { try { const r = new URLSearchParams(location.search).get('daftar'); return ROLES.includes(r) ? r : null; } catch (e) { return null; } })();
 const CERTS = ['BST','SAT / SDSD','Buku Pelaut / Seaman Book','Paspor / Passport','MCU','COC (ANT/ATT)','COP','GMDSS','Tanker (BOCT/BCT)'];
 const fmtDate = v => { if (!v) return '-'; const d = v.toDate ? v.toDate() : new Date(v); return isNaN(d) ? esc(v) : d.toLocaleString(LANG==='id'?'id-ID':'en-GB',{dateStyle:'medium',timeStyle: v.toDate ? undefined : 'short', timeZone:'Asia/Makassar'}); };
 const fmtMoney = n => 'Rp ' + Number(n||0).toLocaleString('id-ID');
@@ -212,29 +215,38 @@ onAuthStateChanged(auth, async u => {
 
 function route() {
   applyStatic();
-  if (!USER) return renderAuth();
+  if (!USER) return renderAuth(ROLE_PRE ? 'register' : 'login');
   if (isAdmin()) { const va = new URLSearchParams(location.search).get('viewAs');
     if (va) return getDoc(doc(db,'users',va)).then(d => d.exists() && d.data().role==='principal' ? renderPrincipal({uid:va, p:d.data()}) : renderAdmin()).catch(() => renderAdmin());
     return renderAdmin(); }
   if (!PROFILE) return renderCompleteProfile();
   if (PROFILE.role === 'crew') return renderCrew();
   if (PROFILE.role === 'principal') return renderPrincipal();
+  if (PROFILE.role === 'darat') return renderDarat();
+  if (PROFILE.role === 'klien') return renderKlien();
   renderCompleteProfile();
 }
 
 /* ---------------- Login / daftar ---------------- */
 function roleFields(prefix) {
+  const pre = ROLE_PRE || 'crew'; const ck = r => r === pre ? 'checked' : '';
   return `<fieldset style="border:0;padding:0;margin:0 0 12px"><legend style="font-weight:600;margin-bottom:6px">${t('iam')}</legend>
-    <label class="check"><input type="radio" name="${prefix}role" value="crew" checked> ${t('roleCrew')}</label>
-    <label class="check"><input type="radio" name="${prefix}role" value="principal"> ${t('rolePrincipal')}</label></fieldset>
+    <div class="muted" style="font-size:13px;margin:2px 0 4px">${t('roleGroupSea')}</div>
+    <label class="check"><input type="radio" name="${prefix}role" value="crew" ${ck('crew')}> ${t('roleCrew')}</label>
+    <label class="check"><input type="radio" name="${prefix}role" value="principal" ${ck('principal')}> ${t('rolePrincipal')}</label>
+    <div class="muted" style="font-size:13px;margin:10px 0 4px">${t('roleGroupShore')}</div>
+    <label class="check"><input type="radio" name="${prefix}role" value="darat" ${ck('darat')}> ${t('roleDarat')}</label>
+    <label class="check"><input type="radio" name="${prefix}role" value="klien" ${ck('klien')}> ${t('roleKlien')}</label></fieldset>
   <div class="grid2"><div><label for="${prefix}name">${t('fullname')}</label><input id="${prefix}name" required autocomplete="name"></div>
   <div><label for="${prefix}phone">${t('phone')}</label><input id="${prefix}phone" inputmode="tel" autocomplete="tel" placeholder="+62…"></div></div>
   <div class="grid2" id="${prefix}co" hidden style="margin-top:12px"><div><label for="${prefix}company">${t('company')}</label><input id="${prefix}company" autocomplete="organization"></div>
   <div><label for="${prefix}country">${t('country')}</label><input id="${prefix}country" autocomplete="country-name"></div></div>
-  <label class="check" style="margin-top:14px"><input type="checkbox" id="${prefix}consent"> <span class="muted" id="${prefix}consentT">${t('consent')}</span></label>`;
+  <label class="check" style="margin-top:14px"><input type="checkbox" id="${prefix}consent"> <span class="muted" id="${prefix}consentT">${t(consentKey(pre))}</span></label>`;
 }
+const consentKey = r => r === 'principal' || r === 'klien' ? 'consentPr' : r === 'darat' ? 'consentDarat' : 'consent';
 function wireRole(prefix) {
-  document.querySelectorAll(`input[name=${prefix}role]`).forEach(r => r.addEventListener('change', () => { const pr = document.querySelector(`input[name=${prefix}role]:checked`).value === 'principal'; $('#'+prefix+'co').hidden = !pr; const ct = $('#'+prefix+'consentT'); if (ct) ct.textContent = t(pr ? 'consentPr' : 'consent'); }));
+  const sync = () => { const r = document.querySelector(`input[name=${prefix}role]:checked`).value; $('#'+prefix+'co').hidden = !(r === 'principal' || r === 'klien'); const ct = $('#'+prefix+'consentT'); if (ct) ct.textContent = t(consentKey(r)); };
+  document.querySelectorAll(`input[name=${prefix}role]`).forEach(r => r.addEventListener('change', sync)); sync();
 }
 function readRole(prefix) {
   return { role: document.querySelector(`input[name=${prefix}role]:checked`).value, name: $('#'+prefix+'name').value.trim(), phone: $('#'+prefix+'phone').value.trim(),
@@ -243,8 +255,9 @@ function readRole(prefix) {
 async function createProfile(u, d) {
   await setDoc(doc(db,'users',u.uid), { role: d.role, name: d.name || u.displayName || '', email: u.email, phone: d.phone, company: d.company, country: d.country, consent: true, consentAt: serverTimestamp(), createdAt: serverTimestamp(), lang: LANG });
   if (d.role === 'crew') await setDoc(doc(db,'crews',u.uid), { name: d.name || u.displayName || '', email: u.email, phone: d.phone, status: 'baru', sharedWith: [], createdAt: serverTimestamp() });
+  if (d.role === 'darat') await setDoc(doc(db,'darat',u.uid), { name: d.name || u.displayName || '', email: u.email, phone: d.phone, status: 'baru', sharedWith: [], createdAt: serverTimestamp() });
   track('portal_register', {role: d.role});
-  notify(d.role === 'crew' ? 'crew_register' : 'principal_register', { role: d.role, name: d.name || u.displayName || '', email: u.email, phone: d.phone, company: d.company, country: d.country });
+  if (d.role === 'crew' || d.role === 'principal') notify(d.role + '_register', { role: d.role, name: d.name || u.displayName || '', email: u.email, phone: d.phone, company: d.company, country: d.country });
 }
 
 function renderAuth(mode='login') {
@@ -290,7 +303,23 @@ function renderCompleteProfile() {
 }
 
 /* ---------------- Helpers data ---------------- */
-async function listFiles(uid) { const s = await getDocs(collection(db,'crews',uid,'files')); return s.docs.map(d => ({id:d.id, ...d.data()})); }
+async function listFiles(uid, coll = 'crews') { const s = await getDocs(collection(db,coll,uid,'files')); return s.docs.map(d => ({id:d.id, ...d.data()})); }
+async function prepFile(file) {
+  let type = file.type, name = file.name;
+  if (type !== 'application/pdf') {
+    let bmp; try { bmp = await createImageBitmap(file); } catch (x) { return { err: 'badType' }; }
+    let w = bmp.width, h = bmp.height, k = Math.min(1, 1800 / Math.max(w, h)); w = Math.round(w*k); h = Math.round(h*k);
+    const cv = document.createElement('canvas'); let blob = null;
+    for (let q = 0.85, i = 0; i < 8; i++) { cv.width = w; cv.height = h; cv.getContext('2d').drawImage(bmp, 0, 0, w, h);
+      blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', q)); if (blob && blob.size <= MAX_FILE) break;
+      if (q > 0.55) q -= 0.1; else { w = Math.round(w*0.8); h = Math.round(h*0.8); } }
+    if (!blob) return { err: 'badType' };
+    file = blob; type = 'image/jpeg'; name = name.replace(/\.[^.]+$/, '') + '.jpg';
+  }
+  if (file.size > MAX_FILE) return { err: 'tooBig' };
+  const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+  return { name: name.slice(0,200), type, size: file.size, data };
+}
 function filesHtml(files, canDelete) {
   if (!files.length) return `<p class="muted">${t('noDocs')}</p>`;
   return `<ul class="files">${files.map(f => `<li><span style="flex:1">${esc(f.name)} <span class="muted">(${Math.round((f.size||0)/1024)} KB)</span></span>
@@ -298,7 +327,7 @@ function filesHtml(files, canDelete) {
 }
 function interviewsHtml(list, who) {
   if (!list.length) return `<p class="muted">${t('noInterviews')}</p>`;
-  return `<div class="scroll"><table><thead><tr><th>${t('when')}</th><th>${who==='crew'?t('principal'):t('crew')}</th><th></th></tr></thead><tbody>${list.sort((a,b)=>String(a.when).localeCompare(String(b.when))).map(i => `<tr><td>${fmtDate(i.when)}</td><td>${esc(who==='crew'?i.principalName:i.crewName)}${i.note?`<div class="muted">${esc(i.note)}</div>`:''}</td>
+  return `<div class="scroll"><table><thead><tr><th>${t('when')}</th><th>${({crew:t('principal'),principal:t('crew'),darat:t('company2'),klien:t('darat')})[who]}</th><th></th></tr></thead><tbody>${list.sort((a,b)=>String(a.when).localeCompare(String(b.when))).map(i => `<tr><td>${fmtDate(i.when)}</td><td>${esc(who==='crew'||who==='darat'?i.principalName:i.crewName)}${i.note?`<div class="muted">${esc(i.note)}</div>`:''}</td>
     <td>${i.meetLink?`<a class="btn small meet" href="${esc(i.meetLink)}" target="_blank" rel="noopener" data-join>${t('join')}</a>`:''}</td></tr>`).join('')}</tbody></table></div>`;
 }
 const wireJoin = root => root.querySelectorAll('[data-join]').forEach(a => a.addEventListener('click', () => track('meet_join')));
@@ -313,11 +342,21 @@ function wireAccountDelete(role) {
     $('#accn').addEventListener('click', () => { z.innerHTML = `<button class="btn small danger" type="button" id="accb">${t('accBtn')}</button>`; wireAccountDelete(role); });
     $('#accy').addEventListener('click', async () => {
       const u = auth.currentUser; if (!u) return; $('#accy').disabled = true;
+      if ((role === 'darat' || role === 'klien') && !(u.metadata && u.metadata.lastSignInTime && Date.now() - Date.parse(u.metadata.lastSignInTime) < 5*60*1000)) { $('#accy').disabled = false; note($('#accm'),'err',t('relogin')); return; }
       try {
         if (role === 'crew') {
           const fs = await getDocs(collection(db,'crews',u.uid,'files'));
           for (const f of fs.docs) await deleteDoc(f.ref);
           await deleteDoc(doc(db,'crews',u.uid)).catch(()=>{});
+        } else if (role === 'darat') {
+          const sh = await getDocs(query(collection(db,'dshare'), where('daratUid','==',u.uid)));
+          for (const d of sh.docs) { const sf = await getDocs(collection(db,'dshare',d.id,'files')); for (const f of sf.docs) await deleteDoc(f.ref); await deleteDoc(d.ref); }
+          const fs = await getDocs(collection(db,'darat',u.uid,'files'));
+          for (const f of fs.docs) await deleteDoc(f.ref);
+          await deleteDoc(doc(db,'darat',u.uid));
+        } else if (role === 'klien') {
+          const rq = await getDocs(query(collection(db,'shoreRequests'), where('clientUid','==',u.uid)));
+          for (const r of rq.docs) if (r.data().status === 'baru') await deleteDoc(r.ref);
         } else {
           const rq = await getDocs(query(collection(db,'requests'), where('principalUid','==',u.uid)));
           for (const r of rq.docs) if (r.data().status === 'baru') await deleteDoc(r.ref);
@@ -440,15 +479,156 @@ async function crewDetail(c, admin, principals) {
   if (admin) wireAdminCrewTools(c, principals);
 }
 
+
+/* ================= SHORE-BASED: kandidat darat, perusahaan, admin ================= */
+async function renderDarat() {
+  const uid = USER.uid;
+  let c = {}; try { const s = await getDoc(doc(db,'darat',uid)); c = s.exists() ? s.data() : {}; } catch (e) {}
+  if (!c.status) { try { await setDoc(doc(db,'darat',uid), { name: PROFILE.name, email: USER.email, phone: PROFILE.phone||'', status:'baru', sharedWith:[], createdAt: serverTimestamp() }); c = {status:'baru'}; } catch (e) {} }
+  $('#app').innerHTML = `<div class="hero"><h1>${t('dTitle')}</h1><p>${esc(PROFILE.name)} · ${t('status')}: ${stBadge(c.status||'baru')}</p></div>
+  ${USER.emailVerified || USER.providerData.some(p=>p.providerId==='google.com') ? '' : `<div class="msg info">${t('verifySent')}</div>`}
+  <div class="msg ok">${t('noFee')}</div>
+  <div class="card"><h2>${t('myShares')}</h2><p class="muted">${t('mySharesHint')}</p><div id="msh"><p class="muted">${t('loading')}</p></div></div>
+  <form class="card" id="pf"><h2>${t('dProfile')}</h2>
+    <div class="grid3"><div><label for="d_sec">${t('sector')}</label><select id="d_sec"><option value="">${t('choose')}</option>${SECTORS.map(x=>`<option ${c.sector===x?'selected':''}>${esc(x)}</option>`).join('')}</select></div>
+    <div><label for="d_pos">${t('dPosition')}</label><input id="d_pos" maxlength="120" value="${esc(c.position)}" placeholder="Admin, Operator, Teknisi…"></div>
+    <div><label for="d_exp">${t('dExp')}</label><input id="d_exp" type="number" min="0" max="60" value="${esc(c.expYears)}"></div></div>
+    <div class="grid3" style="margin-top:12px"><div><label for="d_emp">${t('lastEmployer')}</label><input id="d_emp" maxlength="160" value="${esc(c.lastEmployer)}"></div>
+    <div><label for="d_city">${t('city')}</label><input id="d_city" maxlength="80" value="${esc(c.city)}"></div>
+    <div><label for="d_edu">${t('education')}</label><input id="d_edu" maxlength="120" value="${esc(c.education)}" placeholder="SMA/SMK, D3, S1…"></div></div>
+    <div class="grid3" style="margin-top:12px"><div><label for="d_av">${t('avail')}</label><input id="d_av" type="date" value="${esc(c.availableFrom)}"></div>
+    <div><label for="d_ph">${t('phone')}</label><input id="d_ph" maxlength="40" value="${esc(c.phone||PROFILE.phone)}"></div>
+    <div><label for="d_sk">${t('skills')}</label><input id="d_sk" maxlength="400" value="${esc((c.skills||[]).join(', '))}" placeholder="K3 Umum, SIM B2, Excel…"></div></div>
+    <div style="margin-top:12px"><label for="d_nt">${t('notes')}</label><textarea id="d_nt" maxlength="2000">${esc(c.notes)}</textarea></div>
+    <div id="pm"></div><button class="btn" type="submit" style="margin-top:12px">${t('save')}</button></form>
+  <div class="card"><h2>${t('dDocs')}</h2><p class="muted">${t('dDocsHint')}</p><div id="fl"></div>
+    <label class="btn gold" style="margin-top:8px;width:max-content">${t('upload')}<input type="file" id="fu" accept="application/pdf,image/*" hidden></label><div id="fm"></div></div>${accountCard()}`;
+  wireAccountDelete('darat');
+  $('#pf').addEventListener('submit', async e => { e.preventDefault();
+    const ex = $('#d_exp').value === '' ? null : Number($('#d_exp').value);
+    const data = { sector: $('#d_sec').value, position: $('#d_pos').value.trim(), lastEmployer: $('#d_emp').value.trim(), city: $('#d_city').value.trim(), education: $('#d_edu').value.trim(),
+      availableFrom: $('#d_av').value, phone: $('#d_ph').value.trim(), skills: $('#d_sk').value.split(',').map(x=>x.trim()).filter(Boolean).slice(0,40).map(x=>x.slice(0,80)),
+      notes: $('#d_nt').value.trim(), name: PROFILE.name, email: USER.email, updatedAt: serverTimestamp() };
+    if (ex !== null && Number.isFinite(ex) && ex >= 0 && ex <= 60) data.expYears = ex;
+    try { await updateDoc(doc(db,'darat',uid), data); note($('#pm'),'ok',t('saved')); track('darat_profile_save');
+    } catch (x) { note($('#pm'),'err',errText(x)); } });
+  const loadFiles = async () => { const f = await listFiles(uid, 'darat'); $('#fl').innerHTML = filesHtml(f, true);
+    $('#fl').querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', async () => { await deleteDoc(doc(db,'darat',uid,'files',b.dataset.del)); loadFiles(); })); };
+  loadFiles().catch(()=>{});
+  $('#fu').addEventListener('change', async e => { const file = e.target.files[0]; e.target.value=''; if (!file) return;
+    const used = new Set((await listFiles(uid, 'darat')).map(f => f.id));
+    const slot = ['f0','f1','f2','f3','f4','f5','f6','f7','f8','f9'].find(x => !used.has(x));
+    if (!slot) return note($('#fm'),'err',t('maxFiles'));
+    const p = await prepFile(file); if (p.err) return note($('#fm'),'err',t(p.err));
+    try { await setDoc(doc(db,'darat',uid,'files',slot), { ...p, createdAt: serverTimestamp() }); $('#fm').innerHTML=''; loadFiles(); track('darat_doc_upload'); }
+    catch (x) { note($('#fm'),'err',errText(x)); } });
+  const loadShares = async () => { let l = [];
+    try { l = (await getDocs(query(collection(db,'dshare'), where('daratUid','==',uid)))).docs.map(d=>({id:d.id,...d.data()})); } catch (x) {}
+    $('#msh').innerHTML = l.length ? `<ul class="files">${l.map(g=>`<li><span style="flex:1">${esc(g.klienName||'-')}</span><button class="btn small danger" type="button" data-wd="${esc(g.id)}">${t('withdraw')}</button></li>`).join('')}</ul>` : `<p class="muted">${t('noShares')}</p>`;
+    $('#msh').querySelectorAll('[data-wd]').forEach(b => b.addEventListener('click', async () => { b.disabled = true;
+      try { const sf = await getDocs(collection(db,'dshare',b.dataset.wd,'files')); for (const f of sf.docs) await deleteDoc(f.ref); await deleteDoc(doc(db,'dshare',b.dataset.wd)); loadShares(); }
+      catch (x) { b.disabled = false; note($('#msh'),'err',errText(x)); } })); };
+  loadShares();
+}
+
+async function renderKlien() {
+  const uid = USER.uid;
+  $('#app').innerHTML = `<div class="hero"><h1>${t('kTitle')}</h1><p>${esc(PROFILE.company || PROFILE.name)}</p></div>
+  ${needsVerify(USER) ? `<div class="card" id="vb"><div class="msg info">${t('verifyNeed')}</div><div class="row" style="margin-top:10px"><button class="btn small" type="button" id="vbDone">${t('verifyDone')}</button><button class="btn small line" type="button" id="vbSend">${t('verifyResend')}</button></div><div id="vbm"></div></div>` : ''}
+  <div class="card"><h2>${t('kCands')}</h2><div id="cands"><p class="muted">${t('loading')}</p></div></div>
+  <form class="card" id="rf"><h2>${t('kReqNew')}</h2>
+    <div class="grid3"><div><label for="k_sec">${t('sector')}</label><select id="k_sec"><option value="">${t('choose')}</option>${SECTORS.map(x=>`<option>${esc(x)}</option>`).join('')}</select></div>
+    <div><label for="k_pos">${t('kPosition')}</label><input id="k_pos" maxlength="120" required></div><div><label for="k_q">${t('qty')}</label><input id="k_q" type="number" min="1" max="500" value="1"></div></div>
+    <div class="grid3" style="margin-top:12px"><div><label for="k_loc">${t('location')}</label><input id="k_loc" maxlength="120"></div><div><label for="k_st">${t('startDate')}</label><input id="k_st" type="date"></div><div><label for="k_du">${t('duration')}</label><input id="k_du" maxlength="60"></div></div>
+    <div style="margin-top:12px"><label for="k_n">${t('notes')}</label><textarea id="k_n" maxlength="2000"></textarea></div><div id="rm"></div><button class="btn gold" type="submit" style="margin-top:12px">${t('send')}</button></form>
+  <div class="card"><h2>${t('myReqs')}</h2><div id="reqs"></div></div>${accountCard()}`;
+  wireAccountDelete('klien');
+  const vb = $('#vb'); if (vb) {
+    const busy = async (btn, fn) => { if (btn.disabled) return; btn.disabled = true; try { await fn(); } finally { btn.disabled = false; } };
+    $('#vbSend').addEventListener('click', e => busy(e.currentTarget, async () => { try { await sendEmailVerification(USER); note($('#vbm'),'ok',t('verifyResent')); } catch (x) { note($('#vbm'),'err',errText(x)); } }));
+    $('#vbDone').addEventListener('click', e => busy(e.currentTarget, async () => { const st = await verifyState(USER);
+      if (st === 'verified') vb.innerHTML = `<div class="msg ok">${t('verifyOk')}</div>`; else note($('#vbm'),'err',t(st === 'unverified' ? 'verifyStill' : 'verifyNet')); }));
+  }
+  const loadReqs = async () => { const s = await getDocs(query(collection(db,'shoreRequests'), where('clientUid','==',uid))); const l = s.docs.map(d=>d.data());
+    $('#reqs').innerHTML = l.length ? `<div class="scroll"><table><thead><tr><th>${t('kPosition')}</th><th>${t('qty')}</th><th>${t('location')}</th><th>${t('startDate')}</th><th>${t('reqStatus')}</th></tr></thead><tbody>${l.map(r=>`<tr><td>${esc(r.position)}<div class="muted">${esc(r.sector||'')}</div></td><td>${esc(r.qty)}</td><td>${esc(r.location||'-')}</td><td>${esc(r.startDate||'-')}</td><td>${stBadge(r.status)}</td></tr>`).join('')}</tbody></table></div>` : `<p class="muted">${t('noReqs')}</p>`; };
+  loadReqs().catch(()=>{});
+  $('#rf').addEventListener('submit', async e => { e.preventDefault(); const pos = $('#k_pos').value.trim(); if (!pos) return;
+    const qty = Math.max(1, Math.min(500, parseInt($('#k_q').value||'1',10) || 1));
+    const sb = e.submitter || $('#rf button[type=submit]'); if (sb.disabled) return; sb.disabled = true;
+    try {
+      const st = await verifyState(USER);
+      if (st === 'unverified') { note($('#rm'),'err',t('verifyNeed')); const b = $('#vb'); if (b) b.scrollIntoView({behavior:'smooth', block:'center'}); return; }
+      if (st !== 'verified') { note($('#rm'),'err',t('verifyNet')); return; }
+      if (!PROFILE.approved) { note($('#rm'),'err',t('kPending')); return; }
+      try { await addDoc(collection(db,'shoreRequests'), { clientUid: uid, clientName: (PROFILE.company || PROFILE.name || '').slice(0,160), email: USER.email, phone: (PROFILE.phone||'').slice(0,40), sector: $('#k_sec').value, position: pos, qty, location: $('#k_loc').value.trim(), startDate: $('#k_st').value, duration: $('#k_du').value.trim(), notes: $('#k_n').value.trim(), status: 'baru', createdAt: serverTimestamp() });
+        e.target.reset(); note($('#rm'),'ok',t('reqSent')); track('klien_request'); loadReqs(); } catch (x) { note($('#rm'),'err',errText(x)); }
+    } finally { sb.disabled = false; } });
+  if (!PROFILE.approved || !PROFILE.approvedAt || needsVerify(USER)) { $('#cands').innerHTML = `<p class="muted">${t('kPending')}</p>`; }
+  else try { const s = await getDocs(query(collection(db,'dshare'), where('klienUid','==',uid), where('klienApprovedAt','==',PROFILE.approvedAt))); const l = s.docs.map(d=>({uid:d.id,...d.data()}));
+    $('#cands').innerHTML = l.length ? `<div class="scroll"><table><thead><tr><th>${t('name')}</th><th>${t('dPosition')}</th><th>${t('dExp')}</th><th>${t('status')}</th><th></th></tr></thead><tbody>${l.map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.position||'-')}</td><td>${esc(c.expYears??'-')}</td><td>${stBadge(c.status)}</td><td><button class="btn small line" data-v="${esc(c.uid)}" type="button">${t('view')}</button></td></tr>`).join('')}</tbody></table></div>` : `<p class="muted">${t('kNoCand')}</p>`;
+    $('#cands').querySelectorAll('[data-v]').forEach(b => b.addEventListener('click', () => shareDetail(l.find(x=>x.uid===b.dataset.v))));
+  } catch (x) { $('#cands').innerHTML = `<p class="muted">${t('kNoCand')}</p>`; }
+}
+
+async function shareDetail(c) {
+  let files = []; try { files = await listFiles(c.uid, 'dshare'); } catch (e) {}
+  showDlg(`<h2>${esc(c.name)}</h2><p>${stBadge(c.status||'shortlist')}</p>
+  <dl class="kv"><dt>${t('sector')}</dt><dd>${esc(c.sector||'-')}</dd><dt>${t('dPosition')}</dt><dd>${esc(c.position||'-')}</dd><dt>${t('dExp')}</dt><dd>${esc(c.expYears??'-')}</dd>
+  <dt>${t('lastEmployer')}</dt><dd>${esc(c.lastEmployer||'-')}</dd><dt>${t('city')}</dt><dd>${esc(c.city||'-')}</dd><dt>${t('education')}</dt><dd>${esc(c.education||'-')}</dd>
+  <dt>${t('avail')}</dt><dd>${esc(c.availableFrom||'-')}</dd><dt>${t('skills')}</dt><dd>${esc((c.skills||[]).join(', ')||'-')}</dd></dl>
+  <h3 style="margin-top:16px">${t('dDocs')}</h3>${filesHtml(files, false)}`);
+}
+async function daratDetail(c, admin, klien) {
+  let files = []; try { files = await listFiles(c.uid, 'darat'); } catch (e) {}
+  showDlg(`<h2>${esc(c.name)}</h2><p>${stBadge(c.status)}</p>
+  <dl class="kv"><dt>${t('sector')}</dt><dd>${esc(c.sector||'-')}</dd><dt>${t('dPosition')}</dt><dd>${esc(c.position||'-')}</dd><dt>${t('dExp')}</dt><dd>${esc(c.expYears??'-')}</dd>
+  <dt>${t('lastEmployer')}</dt><dd>${esc(c.lastEmployer||'-')}</dd><dt>${t('city')}</dt><dd>${esc(c.city||'-')}</dd><dt>${t('education')}</dt><dd>${esc(c.education||'-')}</dd>
+  <dt>${t('avail')}</dt><dd>${esc(c.availableFrom||'-')}</dd><dt>${t('skills')}</dt><dd>${esc((c.skills||[]).join(', ')||'-')}</dd>
+  ${admin?`<dt>${t('email')}</dt><dd>${esc(c.email)}</dd><dt>${t('phone')}</dt><dd>${esc(c.phone||'-')}</dd>`:''}<dt>${t('notes')}</dt><dd>${esc(c.notes||'-')}</dd></dl>
+  <h3 style="margin-top:16px">${t('dDocs')}</h3>${filesHtml(files, false)}
+`);
+  if (admin) { let shares = []; try { shares = (await getDocs(query(collection(db,'dshare'), where('daratUid','==',c.uid)))).docs.map(d=>({id:d.id,...d.data()})); } catch (e) {}
+    $('#dlgBody').insertAdjacentHTML('beforeend', adminDaratTools(c, klien, shares, files)); wireAdminDaratTools(c, klien, files); }
+}
+function adminDaratTools(c, klien, shares, files) {
+  const ok = klien.filter(p => p.approved === true);
+  const shared = shares.map(s => ({ s, p: klien.find(p=>p.uid===s.klienUid) }));
+  const opts = ok.map(p=>`<option value="${esc(p.uid)}">${esc(p.company||p.name)}</option>`).join('');
+  return `<hr style="margin:18px 0;border:0;border-top:1px solid var(--line)">
+  <div class="grid2"><div><label for="b_st">${t('setStatus')}</label><select id="b_st">${STATUSES.map(s=>`<option value="${s}" ${c.status===s?'selected':''}>${esc(t('st_'+s))}</option>`).join('')}</select></div>
+  <div><label for="b_nt">${t('adminNote')}</label><input id="b_nt" value="${esc(c.adminNote)}"></div></div>
+  <button class="btn small" id="b_save" type="button" style="margin-top:10px">${t('save')}</button><span id="b_m"></span>
+  <h3 style="margin-top:18px">${t('shareToK')}</h3>
+  <p class="muted">${t('sharedWith')}: ${shared.length ? shared.map(x=>`${esc(x.p ? (x.p.company||x.p.name) : x.s.klienUid)} <button class="btn small danger" data-unk="${esc(x.s.id)}" type="button">${t('unshare')}</button>`).join(' ') : '-'}</p>
+  ${ok.length ? `<p class="muted" style="font-size:13px">${t('shareNote')}</p>
+  <fieldset style="border:0;padding:0;margin:0 0 8px"><legend style="font-weight:600;margin-bottom:4px">${t('shareFiles')}</legend>${files.length ? files.map(f=>`<label class="check"><input type="checkbox" name="b_f" value="${esc(f.id)}"> ${esc(f.name)}</label>`).join('') : `<span class="muted">${t('noDocs')}</span>`}</fieldset>
+  <div class="row"><select id="b_pr" style="width:auto;flex:1"><option value="">${t('choose')}</option>${opts}</select><button class="btn small" id="b_sh" type="button">${t('share')}</button></div>` : `<p class="muted">${t('noApprovedK')}</p>`}
+`;
+}
+function wireAdminDaratTools(c, klien, files) {
+  const ref = doc(db,'darat',c.uid);
+  $('#b_save').addEventListener('click', async () => { try { await updateDoc(ref, {status: $('#b_st').value, adminNote: $('#b_nt').value.trim()}); $('#b_m').textContent = ' ✓ ' + t('saved'); } catch (x) { $('#b_m').textContent = ' ' + errText(x); } });
+  const sh = $('#b_sh'); if (sh) sh.addEventListener('click', async () => { const p = $('#b_pr').value; if (!p) return; sh.disabled = true;
+    const kp = klien.find(x => x.uid === p); if (!kp || !kp.approved || !kp.approvedAt) { sh.disabled = false; $('#b_m').textContent = ' ' + t('noApprovedK'); return; }
+    const sid = doc(collection(db,'dshare')).id; const pick = [...document.querySelectorAll('input[name=b_f]:checked')].map(x=>x.value).slice(0,10);
+    const view = { daratUid: c.uid, klienUid: p, klienApprovedAt: kp.approvedAt, klienName: (kp.company||kp.name||'').slice(0,160), name: c.name||'', sector: c.sector||'', position: c.position||'', city: c.city||'', education: c.education||'', skills: c.skills||[], availableFrom: c.availableFrom||'', lastEmployer: c.lastEmployer||'', status: c.status||'shortlist', sharedAt: serverTimestamp(), sharedBy: USER.email };
+    if (typeof c.expYears === 'number') view.expYears = c.expYears;
+    try { await setDoc(doc(db,'dshare',sid), view);
+      let n = 0; for (const f of files.filter(f => pick.includes(f.id))) await setDoc(doc(db,'dshare',sid,'files','f'+(n++)), { name: f.name, type: f.type, size: f.size, data: f.data, createdAt: serverTimestamp() });
+      dlg.close(); renderAdmin(); } catch (x) { sh.disabled = false; $('#b_m').textContent = ' ' + errText(x); } });
+  document.querySelectorAll('[data-unk]').forEach(b => b.addEventListener('click', async () => { try { const sf = await getDocs(collection(db,'dshare',b.dataset.unk,'files')); await deleteDoc(doc(db,'dshare',b.dataset.unk)); for (const f of sf.docs) await deleteDoc(f.ref); dlg.close(); renderAdmin(); } catch (x) { $('#b_m').textContent = ' ' + errText(x); } }));
+}
+
 /* ---------------- Dasbor admin ---------------- */
 let ADMIN_TAB = 'crew';
 async function renderAdmin() {
   $('#app').innerHTML = `<div class="hero"><h1>${t('adTitle')}</h1><p>${esc(USER.email)}</p></div>
-  <div class="tabs" role="tablist">${[['crew','tCrew'],['req','tReq'],['int','tInt'],['inv','tInv'],['users','tUsers']].map(([k,l])=>`<button role="tab" aria-selected="${ADMIN_TAB===k}" data-tab="${k}">${t(l)}</button>`).join('')}</div>
+  <div class="tabs" role="tablist">${[['crew','tCrew'],['req','tReq'],['darat','tDarat'],['sreq','tSReq'],['int','tInt'],['inv','tInv'],['users','tUsers']].map(([k,l])=>`<button role="tab" aria-selected="${ADMIN_TAB===k}" data-tab="${k}">${t(l)}</button>`).join('')}</div>
   <div class="card" id="pane"><p class="muted">${t('loading')}</p></div>`;
   document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { ADMIN_TAB = b.dataset.tab; renderAdmin(); }));
   const users = (await getDocs(collection(db,'users'))).docs.map(d=>({uid:d.id,...d.data()}));
   const principals = users.filter(u=>u.role==='principal');
+  const klien = users.filter(u=>u.role==='klien');
   const pane = $('#pane');
   try {
   if (ADMIN_TAB === 'crew') {
@@ -463,6 +643,19 @@ async function renderAdmin() {
     const reqs = (await getDocs(collection(db,'requests'))).docs.map(d=>({id:d.id,...d.data()}));
     pane.innerHTML = reqs.length ? `<div class="scroll"><table><thead><tr><th>${t('principal')}</th><th>${t('vessel')}</th><th>${t('rank')}</th><th>${t('qty')}</th><th>${t('joinDate')}</th><th>${t('notes')}</th><th>${t('reqStatus')}</th></tr></thead><tbody>${reqs.map(r=>`<tr><td>${esc(r.principalName)}<div class="muted">${esc(r.email)} ${esc(r.phone)}</div></td><td>${esc(r.vessel)}</td><td>${esc(r.rank)}</td><td>${esc(r.qty)}</td><td>${esc(r.joinDate||'-')}</td><td>${esc(r.salary||'')} ${esc(r.notes||'')}</td><td><select data-rq="${esc(r.id)}">${['baru','disaring','shortlist','interview','diterima','ditolak'].map(s=>`<option value="${s}" ${r.status===s?'selected':''}>${esc(t('st_'+s))}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div>` : `<p class="muted">${t('noReqs')}</p>`;
     pane.querySelectorAll('[data-rq]').forEach(s => s.addEventListener('change', () => updateDoc(doc(db,'requests',s.dataset.rq), {status: s.value})));
+  }
+  if (ADMIN_TAB === 'darat') {
+    const ds = (await getDocs(collection(db,'darat'))).docs.map(d=>({uid:d.id,...d.data()}));
+    const drawD = f => { const l = ds.filter(c => f==='all' || c.status===f);
+      $('#dtab').innerHTML = l.length ? `<div class="scroll"><table><thead><tr><th>${t('name')}</th><th>${t('sector')}</th><th>${t('dPosition')}</th><th>${t('city')}</th><th>${t('contact')}</th><th>${t('status')}</th><th></th></tr></thead><tbody>${l.map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.sector||'-')}</td><td>${esc(c.position||'-')}</td><td>${esc(c.city||'-')}</td><td>${esc(c.phone||'')}<div class="muted">${esc(c.email)}</div></td><td>${stBadge(c.status)}</td><td><button class="btn small line" data-vd="${esc(c.uid)}" type="button">${t('view')}</button></td></tr>`).join('')}</tbody></table></div>` : `<p class="muted">-</p>`;
+      $('#dtab').querySelectorAll('[data-vd]').forEach(b => b.addEventListener('click', () => daratDetail(ds.find(x=>x.uid===b.dataset.vd), true, klien))); };
+    pane.innerHTML = `<div class="row" style="margin-bottom:12px"><label for="df" style="margin:0">${t('filter')}</label><select id="df" style="width:auto"><option value="all">${t('all')}</option>${STATUSES.map(s=>`<option value="${s}">${esc(t('st_'+s))}</option>`).join('')}</select><span class="muted">${ds.length} ${t('darat')}</span></div><div id="dtab"></div>`;
+    $('#df').addEventListener('change', e => drawD(e.target.value)); drawD('all');
+  }
+  if (ADMIN_TAB === 'sreq') {
+    const sr = (await getDocs(collection(db,'shoreRequests'))).docs.map(d=>({id:d.id,...d.data()}));
+    pane.innerHTML = sr.length ? `<div class="scroll"><table><thead><tr><th>${t('klien')}</th><th>${t('sector')}</th><th>${t('kPosition')}</th><th>${t('qty')}</th><th>${t('location')}</th><th>${t('startDate')}</th><th>${t('notes')}</th><th>${t('reqStatus')}</th></tr></thead><tbody>${sr.map(r=>`<tr><td>${esc(r.clientName)}<div class="muted">${esc(r.email)} ${esc(r.phone)}</div></td><td>${esc(r.sector||'-')}</td><td>${esc(r.position)}</td><td>${esc(r.qty)}</td><td>${esc(r.location||'-')}</td><td>${esc(r.startDate||'-')} ${esc(r.duration||'')}</td><td>${esc(r.notes||'')}</td><td><select data-sq="${esc(r.id)}">${STATUSES.map(s=>`<option value="${s}" ${r.status===s?'selected':''}>${esc(t('st_'+s))}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div>` : `<p class="muted">${t('noReqs')}</p>`;
+    pane.querySelectorAll('[data-sq]').forEach(s => s.addEventListener('change', () => updateDoc(doc(db,'shoreRequests',s.dataset.sq), {status: s.value})));
   }
   if (ADMIN_TAB === 'int') {
     const ivs = (await getDocs(collection(db,'interviews'))).docs.map(d=>({id:d.id,...d.data()}));
@@ -533,7 +726,8 @@ async function renderAdmin() {
     pane.querySelectorAll('[data-link]').forEach(b => b.addEventListener('click', async () => { const iv = invs.find(x=>x.id===b.dataset.link)||{}; if (isDirect(iv)) { window.alert(t('payLinkBlocked')); return; } const cur = iv.payLink || ''; const v = window.prompt(t('payLinkHint'), cur); if (v === null) return; const pl = v.trim(); if (pl && !/^https:\/\//.test(pl)) { window.alert(t('badLink')); return; } await updateDoc(doc(db,'invoices',b.dataset.link), {payLink: pl}); renderAdmin(); }));
   }
   if (ADMIN_TAB === 'users') {
-    pane.innerHTML = `<div class="scroll"><table><thead><tr><th>${t('name')}</th><th>${t('role')}</th><th>${t('company')}</th><th>${t('contact')}</th><th>${t('joined')}</th></tr></thead><tbody>${users.map(u=>`<tr><td>${esc(u.name)}</td><td>${esc(u.role==='crew'?t('crew'):t('principal'))}</td><td>${esc(u.company||'-')} ${u.country?`<div class="muted">${esc(u.country)}</div>`:''}</td><td>${esc(u.email)}<div class="muted">${esc(u.phone||'')}</div></td><td>${fmtDate(u.createdAt)}${u.role==='principal'?` <a class="btn small line" href="?viewAs=${esc(u.uid)}">Pratinjau</a>`:''}</td></tr>`).join('')}</tbody></table></div>`;
+    pane.innerHTML = `<div class="scroll"><table><thead><tr><th>${t('name')}</th><th>${t('role')}</th><th>${t('company')}</th><th>${t('contact')}</th><th>${t('joined')}</th></tr></thead><tbody>${users.map(u=>`<tr><td>${esc(u.name)}</td><td>${esc(({crew:t('crew'),principal:t('principal'),darat:t('darat'),klien:t('klien')})[u.role]||u.role||'-')}</td><td>${esc(u.company||'-')} ${u.country?`<div class="muted">${esc(u.country)}</div>`:''}</td><td>${esc(u.email)}<div class="muted">${esc(u.phone||'')}</div></td><td>${fmtDate(u.createdAt)}${u.role==='principal'?` <a class="btn small line" href="?viewAs=${esc(u.uid)}">Pratinjau</a>`:''}${u.role==='klien'?` <span class="badge ${u.approved?'ok':'warn'}">${t(u.approved?'approved':'pending')}</span> <button class="btn small ${u.approved?'danger':''}" type="button" data-appr="${esc(u.uid)}" data-v="${u.approved?'0':'1'}">${t(u.approved?'revoke':'approve')}</button>`:''}</td></tr>`).join('')}</tbody></table></div>`;
+    pane.querySelectorAll('[data-appr]').forEach(b => b.addEventListener('click', async () => { try { await updateDoc(doc(db,'users',b.dataset.appr), b.dataset.v === '1' ? {approved: true, approvedAt: serverTimestamp()} : {approved: false}); renderAdmin(); } catch (x) { note(pane,'err',errText(x)); } }));
   }
   } catch (x) { note(pane,'err',errText(x)); }
 }
