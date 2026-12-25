@@ -175,7 +175,7 @@ dialog#installHelp p{font-size:16px}
       <h1 data-i18n="h1">Awak kapal yang tepat, dari Balikpapan untuk armada Anda</h1>
       <p data-i18n="hero_p">PT Osher Samudra Crewing (OSC) menempatkan awak kapal dan tenaga kerja untuk pemilik dan operator kapal. Kami membangun SDM maritim dengan visi jangka panjang, konsistensi, dan kemitraan yang dapat dipercaya.</p>
       <div class="btns">
-        <a data-i18n="partner" class="btn" href="#kontak">Bermitra dengan OSC</a>
+        <a data-i18n="partner" class="btn" href="/perusahaan/" data-door="emp">Bermitra dengan OSC</a>
         <a data-i18n="cv" class="btn ghost" href="mailto:recruitment@osc-crew.com?subject=Lamaran%20Crew%20OSC">Kirim CV</a>
         <button class="btn ghost install" type="button"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="margin-right:8px"><path fill="currentColor" d="M12 3a1 1 0 0 1 1 1v9.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-5 5a1 1 0 0 1-1.4 0l-5-5a1 1 0 1 1 1.4-1.4l3.3 3.3V4a1 1 0 0 1 1-1zM5 19h14a1 1 0 1 1 0 2H5a1 1 0 1 1 0-2z"/></svg><span data-i18n="install">Pasang Aplikasi OSC</span></button>
       </div>
@@ -394,6 +394,7 @@ const setLang = l => {
   document.documentElement.lang = l;
   i18nEls.forEach(el => { const k = el.dataset.i18n; el.innerHTML = (l === 'en' && EN[k]) ? EN[k] : el.dataset.idText; });
   document.querySelectorAll('a[data-i18n="nav_cert"]').forEach(a => { a.setAttribute('href', l === 'en' ? '/en/seafarer-certification/' : '/sertifikasi-pelaut/'); });
+  document.querySelectorAll('a[data-door="emp"]').forEach(a => { a.setAttribute('href', l === 'en' ? '/en/employers/' : '/perusahaan/'); });
   document.querySelectorAll('.lang button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === l)));
   document.querySelectorAll('.fallback p').forEach(p => { p.textContent = T[l].fallback; });
   document.querySelectorAll('.fallback .btn').forEach(a => { a.textContent = T[l].open + a.dataset.name; });

@@ -95,7 +95,7 @@ html{scroll-padding-top:80px}
   <div class="rule"></div>
   <h2 data-i18n="door_h">Pilih jalur Anda</h2>
   <div class="grid doors">
-    <article class="card"><h3 data-i18n="door_co_h">Untuk Perusahaan</h3><p data-i18n="door_co_p">Ajukan kebutuhan tenaga kerja darat melalui akun perusahaan di Portal OSC, atau diskusikan dulu melalui email.</p><p class="door-cta"><a class="btn" href="/portal/?daftar=klien" data-i18n="door_co_cta">Daftar akun perusahaan</a> <a href="#kontak" data-i18n="door_co_mail">Diskusi via email</a></p></article>
+    <article class="card"><h3 data-i18n="door_co_h">Untuk Perusahaan</h3><p data-i18n="door_co_p">Ajukan kebutuhan tenaga kerja darat melalui akun perusahaan di Portal OSC, atau diskusikan dulu melalui email.</p><p class="door-cta"><a class="btn" href="/portal/?daftar=klien" data-i18n="door_co_cta">Daftar akun perusahaan</a> <a href="#kontak" data-i18n="door_co_mail">Diskusi via email</a> · <a href="/perusahaan/" data-door="emp" data-i18n="door_co_more">Lihat contoh layanan</a></p></article>
     <article class="card"><h3 data-i18n="door_ca_h">Untuk Kandidat Darat</h3><p data-i18n="door_ca_p">Buat akun kandidat, lengkapi profil, dan unggah CV di Portal OSC. OSC tidak memungut biaya apa pun dari kandidat.</p><p class="door-cta"><a class="btn" href="/shore-based/kandidat/" data-door="cand" data-i18n="door_ca_cta">Informasi kandidat darat</a></p></article>
   </div>
 </div></section>
@@ -149,6 +149,7 @@ const EN = {
 "door_co_p": "Submit onshore manpower needs through a company account on Portal OSC, or discuss them first by email.",
 "door_co_cta": "Register a company account",
 "door_co_mail": "Discuss by email",
+"door_co_more": "See sample services",
 "door_ca_h": "For Onshore Candidates",
 "door_ca_p": "Create a candidate account, complete your profile and upload your CV on Portal OSC. OSC does not charge candidates any fee.",
 "door_ca_cta": "Onshore candidate information",
@@ -185,6 +186,7 @@ const setLang = l => {
   els.forEach(el => { const k = el.dataset.i18n; el.innerHTML = (l === 'en' && EN[k]) ? EN[k] : el.dataset.idText; });
   document.querySelectorAll('a[data-i18n="nav_cert"]').forEach(a => { a.setAttribute('href', l === 'en' ? '/en/seafarer-certification/' : '/sertifikasi-pelaut/'); });
   document.querySelectorAll('a[data-door="cand"]').forEach(a => { a.setAttribute('href', l === 'en' ? '/en/shore-based/candidates/' : '/shore-based/kandidat/'); });
+  document.querySelectorAll('a[data-door="emp"]').forEach(a => { a.setAttribute('href', l === 'en' ? '/en/employers/' : '/perusahaan/'); });
   document.querySelectorAll('.lang button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === l)));
   try { localStorage.setItem('osc-lang', l); } catch (e) {}
   try { if (window.gtag) gtag('event', 'language_view', {language: l, page: 'shore_based'}); } catch (e) {}
