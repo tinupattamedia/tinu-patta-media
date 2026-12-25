@@ -71,6 +71,7 @@ footer{padding:24px max(5vw,16px);font-size:14px;color:var(--mute);border-top:1p
     <li><a data-i18n="nav_home" href="/">Beranda</a></li>
     <li><a data-i18n="nav_services" href="/#layanan">Layanan</a></li>
     <li><a data-i18n="nav_seafarer" href="/jalur-pelaut/">Jalur Pelaut</a></li>
+    <li><a data-i18n="nav_cert" href="/sertifikasi-pelaut/">Sertifikasi</a></li>
     <li><a data-i18n="nav_contact" href="#kontak">Kontak</a></li>
     <li><a data-i18n="nav_portal" href="/portal/">Portal</a></li>
   </ul>
@@ -127,6 +128,7 @@ const EN = {
 "nav_home": "Home",
 "nav_services": "Services",
 "nav_seafarer": "Seafarer Pathway",
+"nav_cert": "Certification",
 "nav_contact": "Contact",
 "nav_portal": "Portal Login",
 "hero_p": "Shore-based workforce and recruitment support for business operations.",
@@ -158,6 +160,7 @@ els.forEach(el => { el.dataset.idText = el.innerHTML; });
 const setLang = l => {
   document.documentElement.lang = l;
   els.forEach(el => { const k = el.dataset.i18n; el.innerHTML = (l === 'en' && EN[k]) ? EN[k] : el.dataset.idText; });
+  document.querySelectorAll('a[data-i18n="nav_cert"]').forEach(a => { a.setAttribute('href', l === 'en' ? '/en/seafarer-certification/' : '/sertifikasi-pelaut/'); });
   document.querySelectorAll('.lang button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === l)));
   try { localStorage.setItem('osc-lang', l); } catch (e) {}
   try { if (window.gtag) gtag('event', 'language_view', {language: l, page: 'shore_based'}); } catch (e) {}

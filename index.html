@@ -145,6 +145,7 @@ dialog#installHelp p{font-size:16px}
     <li><a data-i18n="nav_price" href="#tarif">Tarif</a></li>
     <li><a data-i18n="nav_shore" href="/shore-based/">Shore-Based</a></li>
     <li><a data-i18n="nav_seafarer" href="/jalur-pelaut/">Jalur Pelaut</a></li>
+    <li><a data-i18n="nav_cert" href="/sertifikasi-pelaut/">Sertifikasi</a></li>
     <li><a data-i18n="nav_leaders" href="#pimpinan">Pimpinan</a></li>
     <li><a data-i18n="nav_flow" href="#alur">Alur informasi</a></li>
     <li><a href="#media">Media</a></li>
@@ -333,6 +334,7 @@ const EN = {
 "nav_services": "Services",
 "nav_shore": "Shore-Based",
 "nav_seafarer": "Seafarer Pathway",
+"nav_cert": "Certification",
 "svc_shore": "Shore-Based Manpower: onshore workforce for companies",
 "nav_leaders": "Leadership",
 "nav_flow": "Information flow",
@@ -388,6 +390,7 @@ const setLang = l => {
   LANG = l;
   document.documentElement.lang = l;
   i18nEls.forEach(el => { const k = el.dataset.i18n; el.innerHTML = (l === 'en' && EN[k]) ? EN[k] : el.dataset.idText; });
+  document.querySelectorAll('a[data-i18n="nav_cert"]').forEach(a => { a.setAttribute('href', l === 'en' ? '/en/seafarer-certification/' : '/sertifikasi-pelaut/'); });
   document.querySelectorAll('.lang button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === l)));
   document.querySelectorAll('.fallback p').forEach(p => { p.textContent = T[l].fallback; });
   document.querySelectorAll('.fallback .btn').forEach(a => { a.textContent = T[l].open + a.dataset.name; });
