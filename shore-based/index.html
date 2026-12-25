@@ -77,6 +77,7 @@ html{scroll-padding-top:80px}
     <li><a data-i18n="nav_home" href="/">Beranda</a></li>
     <li><a data-i18n="nav_services" href="/#layanan">Layanan</a></li>
     <li><a data-i18n="nav_seafarer" href="/jalur-pelaut/">Jalur Pelaut</a></li>
+    <li><a data-i18n="nav_jobs" data-door="jobs" href="/cari-kerja/">Cari Kerja</a></li>
     <li><a data-i18n="nav_cert" href="/sertifikasi-pelaut/">Sertifikasi</a></li>
     <li><a data-i18n="nav_contact" href="#kontak">Kontak</a></li>
     <li><a data-i18n="nav_portal" href="/portal/">Portal</a></li>
@@ -143,6 +144,7 @@ const EN = {
 "nav_home": "Home",
 "nav_services": "Services",
 "nav_seafarer": "Seafarer Pathway",
+"nav_jobs": "Find a Job",
 "nav_cert": "Certification",
 "door_h": "Choose your path",
 "door_co_h": "For Companies",
@@ -186,6 +188,7 @@ const setLang = l => {
   els.forEach(el => { const k = el.dataset.i18n; el.innerHTML = (l === 'en' && EN[k]) ? EN[k] : el.dataset.idText; });
   document.querySelectorAll('a[data-i18n="nav_cert"]').forEach(a => { a.setAttribute('href', l === 'en' ? '/en/seafarer-certification/' : '/sertifikasi-pelaut/'); });
   document.querySelectorAll('a[data-door="cand"]').forEach(a => { a.setAttribute('href', l === 'en' ? '/en/shore-based/candidates/' : '/shore-based/kandidat/'); });
+  document.querySelectorAll('a[data-door="jobs"]').forEach(a => { a.setAttribute('href', l === 'en' ? '/en/find-a-job/' : '/cari-kerja/'); });
   document.querySelectorAll('a[data-door="emp"]').forEach(a => { a.setAttribute('href', l === 'en' ? '/en/employers/' : '/perusahaan/'); });
   document.querySelectorAll('.lang button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === l)));
   try { localStorage.setItem('osc-lang', l); } catch (e) {}
