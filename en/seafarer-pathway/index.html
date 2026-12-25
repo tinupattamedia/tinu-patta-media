@@ -56,6 +56,9 @@ article p{color:#1f2a44}
 footer{padding:24px max(5vw,16px);font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
 @media(max-width:900px){.lang{order:2;margin-left:auto}nav ul{order:3;margin:0;width:100%}.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 @media(max-width:600px){.grid{grid-template-columns:minmax(0,1fr)}nav ul a{padding:8px 9px;font-size:14px}.brand small{display:none}.band{padding:36px 16px}html{scroll-padding-top:150px}article,#daftar{scroll-margin-top:150px}}
+
+/* A11Y-NAV-01: menu atas tidak menempel di layar < 1280px (menu berbaris banyak menutupi fokus/isi); desktop tetap menempel */
+@media (max-width:1279.98px){nav{position:static}html{scroll-padding-top:0}}
 </style>
 </head>
 <body>

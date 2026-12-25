@@ -134,6 +134,9 @@ dialog#installHelp p{font-size:16px}
 .embed.tt iframe{position:static!important;inset:auto!important;width:100%!important}
 .stackcol{align-content:start}
 .embed.tt blockquote{margin:0!important;max-width:none!important}
+
+/* A11Y-NAV-01: menu atas tidak menempel di layar < 1280px (menu berbaris banyak menutupi fokus/isi); desktop tetap menempel */
+@media (max-width:1279.98px){nav{position:static}html{scroll-padding-top:0}}
 </style>
 </head>
 <body>

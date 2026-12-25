@@ -70,6 +70,9 @@ nav ul a:focus-visible,.card:focus-visible{outline:3px solid var(--royal);outlin
 .lang a:focus-visible{position:relative;z-index:1}
 *:focus-visible{scroll-margin-top:var(--navh,160px);scroll-margin-bottom:24px}
 @media(max-width:900px){.lang{order:0;margin-left:auto}nav ul{order:0}}
+
+/* A11Y-NAV-01: menu atas tidak menempel di layar < 1280px (menu berbaris banyak menutupi fokus/isi); desktop tetap menempel */
+@media (max-width:1279.98px){nav{position:static}html{scroll-padding-top:0}}
 </style>
 </head>
 <body>

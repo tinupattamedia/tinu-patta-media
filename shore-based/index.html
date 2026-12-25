@@ -64,6 +64,10 @@ footer{padding:24px max(5vw,16px);font-size:14px;color:var(--mute);border-top:1p
 @media(max-width:600px){.grid{grid-template-columns:minmax(0,1fr)}nav ul a{padding:8px 9px;font-size:14px}.brand small{display:none}}
 .doors{grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
 .door-cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:12px}
+
+html{scroll-padding-top:80px}
+/* A11Y-NAV-01: menu atas tidak menempel di layar < 1280px (menu berbaris banyak menutupi fokus/isi); desktop tetap menempel */
+@media (max-width:1279.98px){nav{position:static}html{scroll-padding-top:0}}
 </style>
 </head>
 <body>
