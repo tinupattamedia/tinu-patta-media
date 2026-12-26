@@ -185,9 +185,10 @@ footer.osc-foot{padding-bottom:104px}
       </div>
       <form class="jobsearch" role="search" action="/cari-kerja/" method="get" data-door="jobs-search" aria-label="Cari lowongan OSC">
         <label for="hq" class="sr" data-i18n="js_label">Jabatan atau kata kunci</label>
-        <input id="hq" name="q" type="search" placeholder="Jabatan atau kata kunci, mis. Mualim II" data-ph-en="Rank or keyword, e.g. Second Officer" autocomplete="off">
+        <input id="hq" name="q" type="search" placeholder="Jabatan atau kata kunci, mis. Mualim II" data-ph-en="Rank or keyword, e.g. Second Officer" autocomplete="off" maxlength="80" aria-describedby="jobsearch-note">
         <button type="submit" data-i18n="js_btn">Cari lowongan</button>
       </form>
+      <p id="jobsearch-note" data-i18n="js_privacy_note">Masukkan hanya jabatan atau kata kunci, bukan data pribadi.</p>
       <p><a data-i18n="nav_cert" href="/sertifikasi-pelaut/" style="color:#fff;text-decoration:underline">Sertifikasi</a></p>
       <p><a data-i18n="hero_shore_candidate" href="/shore-based/kandidat/" data-door="shore-candidate" style="color:#fff;text-decoration:underline">Informasi kandidat tenaga kerja darat</a></p>
       <p><a data-i18n="hero_jobs" href="/cari-kerja/" data-door="jobs" style="color:#fff;text-decoration:underline">Cari Kerja OSC: lowongan &amp; pendaftaran kandidat</a></p>
@@ -251,6 +252,7 @@ footer.osc-foot{padding-bottom:104px}
   <div class="rule"></div>
   <h2 data-i18n="media_h">Kabar terbaru dari kanal OSC</h2>
   <p data-i18n="media_lead" class="lead">Konten di bawah ini diambil langsung dari akun resmi OSC.</p>
+  <p><span data-i18n="media_jobs_note">Konten media dapat membahas pengumuman sebelumnya. Periksa status lowongan terbaru di halaman resmi OSC; video atau unggahan bukan bukti bahwa lowongan masih dibuka.</span> <a data-i18n="media_jobs_link" data-door="jobs" href="/cari-kerja/">Lihat Cari Kerja OSC</a>.</p>
   <div class="media">
     <div class="stackcol">
       <article class="chan yt">
@@ -352,6 +354,7 @@ const EN = {
 "nav_jobs": "Find a Job",
 "js_label": "Rank or keyword",
 "js_btn": "Search jobs",
+"js_privacy_note": "Enter only a rank or keyword, not personal information.",
 "f_seek": "Job seekers",
 "f_emp": "Employers",
 "f_osc": "OSC",
@@ -407,6 +410,8 @@ const EN = {
 "st4": "All channels come together on osc-crew.com, along with partnership information.",
 "media_h": "Latest from OSC channels",
 "media_lead": "The content below comes directly from OSC's official accounts.",
+"media_jobs_note": "Media content may refer to earlier announcements. Check current vacancy status on the official OSC page; a video or post does not prove a vacancy is still open.",
+"media_jobs_link": "See Find a Job OSC",
 "grp_h": "Part of a group of companies that strengthen each other",
 "grp_lead": "OSC operates alongside two sister companies in Balikpapan, opening opportunities for partnerships and joint ventures in maritime, construction and infrastructure.",
 "g1": "Crew and manpower placement.",
