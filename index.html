@@ -132,7 +132,7 @@ dialog#installHelp{max-width:min(460px,92vw);border:0;border-radius:16px;padding
 dialog#installHelp::backdrop{background:rgba(6,18,46,.6)}
 dialog#installHelp p{font-size:16px}
 .embed.tt{min-height:0;flex:none}
-.embed.fbx{min-height:0;flex:none;height:136px;background:#fff}
+.embed.fbx{min-height:0;flex:none;height:206px;background:#fff}
 .fbcta{padding:14px 16px 18px;display:flex;flex-direction:column;gap:10px;flex:1;justify-content:center}
 .fbcta p{margin:0;color:var(--muted,#9fb0c8);font-size:14px}
 .fbcta .row{display:flex;gap:8px;flex-wrap:wrap}
@@ -495,7 +495,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 const fb = document.getElementById('fbembed');
 // MEDIA-FB-01: header halaman ringkas (tanpa timeline kosong), lebar mengikuti kotak (batas plugin 180–500 px).
 const fbW = Math.max(180, Math.min(500, Math.round(fb.clientWidth || 340)));
-fb.dataset.src = 'https://www.facebook.com/plugins/page.php?href=' + encodeURIComponent(FACEBOOK_PAGE) + '&tabs=&width=' + fbW + '&height=130&small_header=false&adapt_container_width=true&hide_cover=false&show_facepile=true';
+fb.dataset.src = 'https://www.facebook.com/plugins/page.php?href=' + encodeURIComponent(FACEBOOK_PAGE) + '&tabs=&width=' + fbW + '&height=200&small_header=false&adapt_container_width=true&hide_cover=false&show_facepile=true';
 fb.dataset.link = FACEBOOK_PAGE;
 
 for (const el of document.querySelectorAll('.embed')) {
