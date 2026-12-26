@@ -311,21 +311,26 @@ nav ul a:focus-visible,.card:focus-visible{outline:3px solid var(--royal);outlin
   const records=groups.map((g,i)=>Array.from(g.querySelectorAll('tbody tr')).map(el=>({el,category:categories[i],text:[el.cells[1].textContent,el.cells[2].textContent].join(' '),status:statusMap[el.cells[6].textContent.trim()]})));
   if (records.map(x=>x.length).join(',')!=='34,36,40' || records.some(group=>group.some(row=>!row.status))) return;
   const normalize=value=>String(value).normalize('NFKC').toLowerCase().trim().replace(/\s+/g,' ');
-  const matches=(row,query,category,sourceStatus)=>normalize(row.text).includes(normalize(query)) && (category==='all'||row.category===category) && (sourceStatus==='all'||row.status===sourceStatus);
+  // Build the local search index once; every entered word must match, in any order.
+  records.forEach(group=>group.forEach(row=>{row.searchText=normalize(row.text);}));
+  const matches=(row,words,category,sourceStatus)=>words.every(word=>row.searchText.includes(word)) && (category==='all'||row.category===category) && (sourceStatus==='all'||row.status===sourceStatus);
   let filtering=false,previousOpen=[];
   function update(){
     const search=normalize(q.value), category=cat.value, sourceStatus=status.value;
+    const words=search ? [...new Set(search.split(' '))] : [];
     const active=search!==''||category!=='all'||sourceStatus!=='all';
     if(active&&!filtering) previousOpen=groups.map(g=>g.open);
     let total=0;
     groups.forEach((g,i)=>{
-      let n=0;records[i].forEach(r=>{const ok=matches(r,search,category,sourceStatus);r.el.hidden=!ok;if(ok)n++;});
+      let n=0;records[i].forEach(r=>{const ok=matches(r,words,category,sourceStatus);r.el.hidden=!ok;if(ok)n++;});
       total+=n;g.hidden=active&&n===0;
       if(active&&n>0)g.open=true;
       if(!active&&filtering)g.open=previousOpen[i];
     });
     filtering=active;
-    count.textContent=(root.ownerDocument.documentElement.lang==='en'?'Matching source entries: ':'Entri sumber ditemukan: ')+total+' / 110';
+    const en=root.ownerDocument.documentElement.lang==='en';
+    const hint=total===0 ? (en?'No match. Try fewer words or reset filters. ':'Tidak ada hasil. Kurangi kata kunci atau atur ulang filter. ') : '';
+    count.textContent=hint+(en?'Matching source entries: ':'Entri sumber ditemukan: ')+total+' / 110';
   }
   q.addEventListener('input',update);cat.addEventListener('change',update);status.addEventListener('change',update);
   reset.addEventListener('click',()=>{q.value='';cat.value='all';status.value='all';update();q.focus();});
