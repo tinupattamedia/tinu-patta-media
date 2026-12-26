@@ -706,8 +706,11 @@ function flStatus(rows) { const today = remDayN(wita()), key = x => x.vesselCode
     const left = flDay(x.expiry) - today; return left < 0 ? { s: 'expired', d: -left } : left === 0 ? { s: 'today' } : left <= x.leadDays ? { s: 'due', d: left } : { s: 'ok', d: left }; }); }
 async function wireFleet() {
   const box = $('#flb'); if (!box || !USER) return; const uid = USER.uid, ref = doc(db,'fleetRegisters',uid); let REV = null, ROWS = [];
+  // FLEET-02: sesi harus tetap pemilik yang sama, email terverifikasi, dan profil principal di setiap baca/gambar/ubah/simpan (juga setelah await).
+  const live = () => !!(USER && USER.uid === uid && USER.emailVerified === true && PROFILE && PROFILE.role === 'principal' && box.isConnected);
+  const stop = () => { if (box.isConnected) box.innerHTML = `<div class="msg err">${esc(t('flFail'))}</div>`; ROWS = []; REV = null; };
   const lbl = st => st.s === 'due' ? t('flSt_due').replace('{d}', st.d) : st.s === 'expired' ? t('flSt_expired').replace('{d}', st.d) : st.s === 'ok' ? t('flSt_ok').replace('{d}', st.d) : t('flSt_' + st.s);
-  const draw = () => { if (!box.isConnected || !USER || USER.uid !== uid) return; const st = flStatus(ROWS);
+  const draw = () => { if (!live()) return stop(); const st = flStatus(ROWS);
     box.innerHTML = `<div class="scroll"><table><thead><tr><th>${t('flCode')}</th><th>${t('flCls')}</th><th>${t('remExp')}</th><th>${t('remDays')}</th><th>${t('remOn')}</th><th>${t('status')}</th><th></th></tr></thead><tbody>${ROWS.map((x, i) => `<tr>
       <td><input data-fc="${i}" maxlength="32" value="${esc(typeof x.vesselCode === 'string' ? x.vesselCode : '')}" style="min-width:110px;text-transform:uppercase"></td>
       <td><select data-fk="${i}">${FL_CLS.map(c => `<option value="${c}" ${x.documentClass === c ? 'selected' : ''}>${esc(t('flC_' + c))}</option>`).join('')}</select></td>
@@ -717,22 +720,23 @@ async function wireFleet() {
       <td><button class="btn small line" type="button" data-fd="${i}">${t('remDel')}</button></td></tr>`).join('')}</tbody></table></div>
       <div class="row" style="margin-top:8px"><button class="btn small line" type="button" id="fladd" ${ROWS.length >= FL_MAX ? 'disabled' : ''}>${t('flAdd')}</button><button class="btn small gold" type="button" id="flsave">${t('remSave')}</button></div>
       <p class="muted" style="font-size:12px">${esc(t('flNote').replace('{n}', FL_MAX))}</p>`;
-    const grab = () => { ROWS = ROWS.map((x, i) => ({ vesselCode: box.querySelector(`[data-fc="${i}"]`).value.trim().toUpperCase(), documentClass: box.querySelector(`[data-fk="${i}"]`).value, expiry: box.querySelector(`[data-fe="${i}"]`).value, leadDays: Number(box.querySelector(`[data-fl="${i}"]`).value), enabled: box.querySelector(`[data-fo="${i}"]`).checked })); };
-    $('#fladd').addEventListener('click', () => { grab(); if (ROWS.length < FL_MAX) ROWS.push({ vesselCode: '', documentClass: 'registration', expiry: '', leadDays: 30, enabled: true }); draw(); });
-    box.querySelectorAll('[data-fd]').forEach(b => b.addEventListener('click', () => { grab(); ROWS.splice(Number(b.dataset.fd), 1); draw(); }));
-    $('#flsave').addEventListener('click', async e => { const b = e.currentTarget; grab(); const m = $('#flm');
+    const grab = () => { if (!live()) { stop(); return false; } ROWS = ROWS.map((x, i) => ({ vesselCode: box.querySelector(`[data-fc="${i}"]`).value.trim().toUpperCase(), documentClass: box.querySelector(`[data-fk="${i}"]`).value, expiry: box.querySelector(`[data-fe="${i}"]`).value, leadDays: Number(box.querySelector(`[data-fl="${i}"]`).value), enabled: box.querySelector(`[data-fo="${i}"]`).checked })); return true; };
+    $('#fladd').addEventListener('click', () => { if (!grab()) return; if (ROWS.length < FL_MAX) ROWS.push({ vesselCode: '', documentClass: 'registration', expiry: '', leadDays: 30, enabled: true }); draw(); });
+    box.querySelectorAll('[data-fd]').forEach(b => b.addEventListener('click', () => { if (!grab()) return; ROWS.splice(Number(b.dataset.fd), 1); draw(); }));
+    $('#flsave').addEventListener('click', async e => { const b = e.currentTarget; if (!grab()) return; const m = $('#flm');
       if (ROWS.length > FL_MAX || !ROWS.every(flValid)) { draw(); note(m,'err',t('flBad')); return; }
       if (flStatus(ROWS).some(x => x.s === 'dup')) { draw(); note(m,'err',t('flDup')); return; }
       b.disabled = true; const rows = ROWS.map(x => ({ vesselCode: x.vesselCode, documentClass: x.documentClass, expiry: x.expiry, leadDays: x.leadDays, enabled: x.enabled }));
-      try { await runTransaction(db, async tx => { const s = await tx.get(ref); const cur = s.exists() && s.data().updatedAt && s.data().updatedAt.toMillis ? s.data().updatedAt.toMillis() : null;
+      try { await runTransaction(db, async tx => { if (!live()) throw Object.assign(new Error('session'), { code: 'osc/session' }); const s = await tx.get(ref); const cur = s.exists() && s.data().updatedAt && s.data().updatedAt.toMillis ? s.data().updatedAt.toMillis() : null;
+          if (s.exists() && cur === null) throw Object.assign(new Error('corrupt'), { code: 'osc/corrupt' });
           if (cur !== REV) throw Object.assign(new Error('conflict'), { code: 'osc/conflict' });
           if (rows.length) tx.set(ref, { schemaVersion: 1, rows, updatedAt: serverTimestamp() }); else if (s.exists()) tx.delete(ref); });
-        await load(); note($('#flm'),'ok',t('remSaved')); }
-      catch (x) { if (x && x.code === 'osc/conflict') { await load(); note($('#flm'),'err',t('flConflict')); } else { b.disabled = false; note(m,'err',errText(x)); } } }); };
-  const load = async () => { try { const s = await getDocFromServer(ref); if (s.metadata.fromCache || s.metadata.hasPendingWrites) throw new Error('stale');
+        if (!live()) return stop(); await load(); if (live()) note($('#flm'),'ok',t('remSaved')); }
+      catch (x) { if (!live() || (x && (x.code === 'osc/session' || x.code === 'osc/corrupt'))) return stop(); if (x && x.code === 'osc/conflict') { await load(); note($('#flm'),'err',t('flConflict')); } else { b.disabled = false; note(m,'err',errText(x)); } } }); };
+  const load = async () => { if (!live()) return stop(); try { const s = await getDocFromServer(ref); if (!live()) return stop(); if (!s.metadata || s.metadata.fromCache !== false || s.metadata.hasPendingWrites !== false) throw new Error('stale');
       if (!s.exists()) { REV = null; ROWS = []; } else { const v = s.data(); if (v.schemaVersion !== 1 || !Array.isArray(v.rows) || v.rows.length > FL_MAX) throw new Error('corrupt');
-        REV = v.updatedAt && v.updatedAt.toMillis ? v.updatedAt.toMillis() : null; ROWS = v.rows.map(x => (x && typeof x === 'object') ? { ...x } : {}); }
-      draw(); } catch (x) { if (box.isConnected) box.innerHTML = `<div class="msg err">${esc(t('flFail'))}</div>`; } };
+        const rv = v.updatedAt && typeof v.updatedAt.toMillis === 'function' ? v.updatedAt.toMillis() : NaN; if (!Number.isSafeInteger(rv) || rv <= 0) throw new Error('norev'); REV = rv; ROWS = v.rows.map(x => (x && typeof x === 'object') ? { ...x } : {}); }
+      draw(); } catch (x) { stop(); } };
   await load();
 }
 
