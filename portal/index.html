@@ -980,25 +980,48 @@ async function renderAdmin() {
   }
   if (ADMIN_TAB === 'q') {
     pane.innerHTML = `<div class="card"><h3>${t('qH')}</h3><p class="muted">${t('qLead')}</p><div id="qx"></div><div id="ql"><p class="muted">${t('loading')}</p></div></div>`;
-    (async () => { let rows; try { const q = await getDocsFromServer(query(collection(db,'svcRequests'), limit(250))); if (q.size >= 250) { $('#ql').innerHTML = `<div class="msg err">${esc(t('qCap'))}</div>`; return; } rows = q.docs.map(d => ({ ...d.data(), id: d.id })); }
-      catch (x) { $('#ql').innerHTML = `<div class="msg err">${esc(t('remFail'))}</div>`; return; }
-      if (ADMIN_TAB !== 'q' || !$('#ql')) return;
-      const ok = ['baru','diproses','dokumen','selesai','batal'], seen = new Set(); let ex = 0; const today = remDayN(wita()), open = [];
-      for (const r of rows) { if (!r.id || seen.has(r.id) || !ok.includes(r.status)) { ex++; continue; } seen.add(r.id); if (['selesai','batal'].includes(r.status)) continue;
-        let c = null; try { c = r.createdAt && r.createdAt.toDate ? remDayN(new Date(r.createdAt.toDate().getTime() + 8*3600e3).toISOString().slice(0,10)) : null; } catch (x) {}
-        open.push({ r, age: c === null || !Number.isFinite(c) ? null : today - c }); }
-      open.sort((a, b) => (b.age ?? -1) - (a.age ?? -1) || String(a.r.ref).localeCompare(String(b.r.ref)));
-      $('#qx').innerHTML = ex ? `<p class="msg info">${esc(t('qExcl').replace('{n}', ex))}</p>` : '';
-      { const cnt = {}; ok.forEach(k => cnt[k] = 0); const seen2 = new Set(); for (const r of rows) { if (r.id && !seen2.has(r.id) && ok.includes(r.status)) { seen2.add(r.id); cnt[r.status]++; } }
-        const closed = cnt.selesai + cnt.batal; const cv = document.createElement('div'); cv.className = 'msg info'; cv.style.fontSize = '12px';
-        const h = document.createElement('b'); h.textContent = t('cvH'); cv.append(h, document.createElement('br'));
-        cv.append(document.createTextNode(ok.map(k => t('svcSt_'+k) + ': ' + cnt[k]).join(' · ')), document.createElement('br'));
-        cv.append(document.createTextNode(t('cvRate') + ': ' + (closed ? (cnt.selesai + '/' + closed + ' (' + Math.round(100*cnt.selesai/closed) + '%)') : t('cvNa'))));
-        $('#qx').append(cv); }
-      const box = $('#ql'); if (!open.length) { box.innerHTML = `<p class="muted">${t('qNone')}</p>`; return; }
-      box.innerHTML = `<div class="scroll"><table><thead><tr><th>${t('svcRef')}</th><th>${t('acctStatus')}</th><th>${t('svcSvc')}</th><th>${t('qAge')}</th><th>${t('qSla')}</th><th>${t('qPri')}</th></tr></thead><tbody></tbody></table></div>`;
-      const tb = box.querySelector('tbody');
-      for (const x of open) { const tr = document.createElement('tr'); for (const v of [x.r.ref || '-', t('svcSt_'+x.r.status), (x.r.services||[]).filter(c => SVC_CODES.includes(c)).map(c => t('svc_'+c)).join(', '), x.age === null ? t('qUnk') : String(x.age), t('qSlaNone'), t('qUnk')]) { const td = document.createElement('td'); td.textContent = v; tr.append(td); } tb.append(tr); } })();
+    const box = pane.querySelector('#ql'), summary = pane.querySelector('#qx'), uid = USER?.uid;
+    const current = () => !!uid && USER?.uid === uid && isAdmin() && ADMIN_TAB === 'q' && pane.isConnected && box.isConnected && summary.isConnected;
+    const queueSnapshot = (q, today) => {
+      const ok = ['baru','diproses','dokumen','selesai','batal'], cnt = Object.fromEntries(ok.map(k => [k,0]));
+      if (!q || q.metadata?.fromCache !== false || q.metadata?.hasPendingWrites !== false || !Array.isArray(q.docs) || !Number.isSafeInteger(q.size) || q.size !== q.docs.length || q.size < 0) return {error:'remFail'};
+      if (q.size >= 250) return {error:'qCap'};
+      const groups = new Map(), open = []; let ex = 0;
+      for (const d of q.docs) {
+        if (typeof d?.id !== 'string' || !d.id.trim()) { ex++; continue; }
+        const g = groups.get(d.id) || []; g.push(d); groups.set(d.id,g);
+      }
+      for (const [id,g] of groups) {
+        if (g.length !== 1) { ex += g.length; continue; }
+        let r; try { r = g[0].data(); } catch (_) { ex++; continue; }
+        if (!r || typeof r !== 'object' || ('id' in r && r.id !== id) || !ok.includes(r.status)) { ex++; continue; }
+        cnt[r.status]++;
+        if (r.status === 'selesai' || r.status === 'batal') continue;
+        let c = NaN; try { c = remDayN(new Date(r.createdAt.toDate().getTime()+8*3600e3).toISOString().slice(0,10)); } catch (_) {}
+        open.push({r:{...r,id}, age:Number.isFinite(today) && Number.isFinite(c) && c <= today ? today-c : null});
+      }
+      open.sort((a,b) => (b.age ?? -1)-(a.age ?? -1) || String(a.r.ref ?? '').localeCompare(String(b.r.ref ?? '')));
+      return {ok,cnt,open,ex};
+    };
+    (async () => {
+      let q; try { q = await getDocsFromServer(query(collection(db,'svcRequests'),limit(250))); }
+      catch (_) { if (current()) box.innerHTML = `<div class="msg err">${esc(t('remFail'))}</div>`; return; }
+      if (!current()) return;
+      const res = queueSnapshot(q,remDayN(wita()));
+      if (res.error) { box.innerHTML = `<div class="msg err">${esc(t(res.error))}</div>`; return; }
+      const {ok,cnt,open,ex} = res;
+      summary.innerHTML = ex ? `<p class="msg info">${esc(t('qExcl').replace('{n}',ex))}</p>` : '';
+      const cv = document.createElement('div'); cv.className='msg info'; cv.style.fontSize='12px';
+      const h = document.createElement('b'); h.textContent=t('cvH'); cv.append(h,document.createElement('br'));
+      cv.append(document.createTextNode(ok.map(k=>t('svcSt_'+k)+': '+cnt[k]).join(' · ')),document.createElement('br'));
+      const closed=cnt.selesai+cnt.batal;
+      cv.append(document.createTextNode(t('cvRate')+': '+(ex ? t('qUnk') : closed ? cnt.selesai+'/'+closed+' ('+Math.round(100*cnt.selesai/closed)+'%)' : t('cvNa'))));
+      summary.append(cv);
+      if (!open.length) { box.innerHTML=`<p class="muted">${t(ex ? 'qUnk' : 'qNone')}</p>`; return; }
+      box.innerHTML=`<div class="scroll"><table><thead><tr><th>${t('svcRef')}</th><th>${t('acctStatus')}</th><th>${t('svcSvc')}</th><th>${t('qAge')}</th><th>${t('qSla')}</th><th>${t('qPri')}</th></tr></thead><tbody></tbody></table></div>`;
+      const tb=box.querySelector('tbody');
+      for (const x of open) { const tr=document.createElement('tr'); for (const v of [x.r.ref || '-',t('svcSt_'+x.r.status),(Array.isArray(x.r.services)?x.r.services:[]).filter(c=>SVC_CODES.includes(c)).map(c=>t('svc_'+c)).join(', '),x.age === null ? t('qUnk') : String(x.age),t('qSlaNone'),t('qUnk')]) { const td=document.createElement('td'); td.textContent=v; tr.append(td); } tb.append(tr); }
+    })();
   }
   if (ADMIN_TAB === 'mpn') {
     // MPN-GATE-01: sampai gerbang bukti mandat/SLA/biaya/kontrak disetujui, register hanya mengenal prospek & ditangguhkan.
