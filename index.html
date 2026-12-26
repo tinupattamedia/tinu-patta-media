@@ -132,6 +132,11 @@ dialog#installHelp{max-width:min(460px,92vw);border:0;border-radius:16px;padding
 dialog#installHelp::backdrop{background:rgba(6,18,46,.6)}
 dialog#installHelp p{font-size:16px}
 .embed.tt{min-height:0;flex:none}
+.embed.fbx{min-height:0;flex:none;height:136px;background:#fff}
+.fbcta{padding:14px 16px 18px;display:flex;flex-direction:column;gap:10px;flex:1;justify-content:center}
+.fbcta p{margin:0;color:var(--muted,#9fb0c8);font-size:14px}
+.fbcta .row{display:flex;gap:8px;flex-wrap:wrap}
+.fbcta .btn{font-size:14px;padding:9px 14px}
 .embed.tt iframe{position:static!important;inset:auto!important;width:100%!important}
 .stackcol{align-content:start}
 .embed.tt blockquote{margin:0!important;max-width:none!important}
@@ -273,7 +278,8 @@ footer.osc-foot{padding-bottom:104px}
       </article>
       <article class="chan">
         <header><span class="dot" style="background:#1877f2"></span><strong>Facebook</strong><a class="fbl" href="https://www.facebook.com/profile.php?id=61596451633709" target="_blank" rel="noopener" data-i18n="follow">Ikuti</a></header>
-        <div class="embed" id="fbembed" data-title="Facebook OSC" data-name="Facebook"></div>
+        <div class="embed fbx" id="fbembed" data-title="Facebook OSC" data-name="Facebook"></div>
+        <div class="fbcta"><p data-i18n="fb_cta_p">Reels dan kabar terbaru OSC dibagikan ulang di Facebook.</p><div class="row"><a class="btn" href="https://www.facebook.com/profile.php?id=61596451633709&amp;sk=reels_tab" target="_blank" rel="noopener" data-i18n="fb_cta_reels">Tonton Reels di Facebook</a><a class="btn ghost" href="https://www.facebook.com/profile.php?id=61596451633709" target="_blank" rel="noopener" data-i18n="fb_cta_page">Buka Halaman</a></div></div>
       </article>
     </div>
   </div>
@@ -379,6 +385,9 @@ const EN = {
 "f_nofee": "OSC never charges candidates recruitment fees. Official contact only via @osc-crew.com email and WhatsApp +62 857-5304-6384.",
 "f_loc": "Balikpapan, East Kalimantan, Indonesia",
 "nav_emp": "Employers",
+"fb_cta_p": "OSC Reels and latest updates are reshared on Facebook.",
+"fb_cta_reels": "Watch Reels on Facebook",
+"fb_cta_page": "Open Page",
 "hero_admin": "Seafarer document administration services",
 "hero_mpn": "OSC Maritime Partner Network",
 "hero_jobs": "Find a Job OSC: jobs &amp; candidate registration",
@@ -484,7 +493,9 @@ const hosted = /^https?:$/.test(location.protocol) && !/claude\.ai|claudeusercon
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 const fb = document.getElementById('fbembed');
-fb.dataset.src = 'https://www.facebook.com/plugins/page.php?href=' + encodeURIComponent(FACEBOOK_PAGE) + '&tabs=timeline&width=500&height=500&small_header=true&adapt_container_width=true&hide_cover=false';
+// MEDIA-FB-01: header halaman ringkas (tanpa timeline kosong), lebar mengikuti kotak (batas plugin 180–500 px).
+const fbW = Math.max(180, Math.min(500, Math.round(fb.clientWidth || 340)));
+fb.dataset.src = 'https://www.facebook.com/plugins/page.php?href=' + encodeURIComponent(FACEBOOK_PAGE) + '&tabs=&width=' + fbW + '&height=130&small_header=false&adapt_container_width=true&hide_cover=false&show_facepile=true';
 fb.dataset.link = FACEBOOK_PAGE;
 
 for (const el of document.querySelectorAll('.embed')) {
