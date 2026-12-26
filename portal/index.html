@@ -610,14 +610,22 @@ function wireSvc(role) {
   f.querySelectorAll('[data-sq-code]').forEach(x => x.addEventListener('input', sum)); if ($('#sv_pp')) $('#sv_pp').addEventListener('input', sum); if (role === 'principal') { $('#sv_sea').addEventListener('input', sum); $('#sv_v').addEventListener('input', sum); $('#sv_bk').addEventListener('change', e => { BKSIG = e.currentTarget.checked ? bkSig() : null; }); } sum();
   let LIST = [];
   // CUSTOMER-01: "Pesan lagi" hanya mengisi draf baru dari riwayat milik sendiri; tidak ada tulis sampai pemohon menekan kirim.
+  let againSeq = 0;
+  const againLive = r => !!(USER && USER.uid === uid && PROFILE && PROFILE.role === role && f.isConnected && $('#svf') === f && r && r.ownerUid === uid && r.ownerRole === role && LIST.includes(r));
   $('#svl').addEventListener('click', e => { const b = e.target.closest('[data-again]'); if (!b) return; const r = LIST.find(x => x.id === b.dataset.again);
-    if (!USER || USER.uid !== uid || !r || r.ownerUid !== uid || r.ownerRole !== role) return;
+    if (!againLive(r)) return;
     if (svcIntentPending()) { note($('#svm'),'err',t('svcAgainPend')); $('#svm').scrollIntoView({block:'center'}); return; }
     const box = $('#svagain') || (() => { const d = document.createElement('div'); d.id = 'svagain'; d.className = 'msg info'; d.style.marginTop = '10px'; f.parentNode.insertBefore(d, f); return d; })();
     box.innerHTML = `<p style="margin:0 0 8px">${esc(t('svcAgainQ').replace('{ref}', r.ref))}</p><button class="btn small gold" type="button" id="svay">${t('svcAgainYes')}</button> <button class="btn small line" type="button" id="svan">${t('svcAgainNo')}</button>`;
-    box.scrollIntoView({block:'center'}); $('#svay').focus();
-    $('#svan').addEventListener('click', () => box.remove());
-    $('#svay').addEventListener('click', () => { const sel = SVC_CODES.filter(c => Array.isArray(r.services) && r.services.includes(c));
+    const seq = ++againSeq, yes = $('#svay'), no = $('#svan');
+    const current = () => seq === againSeq && box.isConnected && $('#svagain') === box && $('#svay') === yes && $('#svan') === no && yes.isConnected && no.isConnected;
+    box.scrollIntoView({block:'center'}); yes.focus();
+    no.addEventListener('click', () => { if (current()) box.remove(); });
+    yes.addEventListener('click', () => {
+      if (!current()) return;
+      if (!againLive(r)) { box.remove(); return; }
+      if (svcIntentPending()) { box.remove(); note($('#svm'),'err',t('svcAgainPend')); $('#svm').scrollIntoView({block:'center'}); return; }
+      const sel = SVC_CODES.filter(c => Array.isArray(r.services) && r.services.includes(c));
       f.reset(); f.querySelectorAll('input[name=svc]').forEach(x => { x.checked = sel.includes(x.value); });
       sel.forEach(c => { const q = r.qty && Number.isInteger(r.qty[c]) && r.qty[c] >= 1 && r.qty[c] <= 99 ? r.qty[c] : 1; f.querySelector(`[data-sq-code="${c}"]`).value = q; });
       if ($('#sv_pp')) $('#sv_pp').value = Number.isInteger(r.people) && r.people >= 1 && r.people <= 200 ? r.people : 1;
