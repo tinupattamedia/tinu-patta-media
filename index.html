@@ -45,6 +45,7 @@ img{max-width:100%;display:block}
 .band{padding:clamp(40px,5vw,84px) max(5vw,16px)}
 .wrap{max-width:1240px;margin:0 auto}
 html{scroll-padding-top:80px;scroll-behavior:smooth}
+.skip{position:absolute;left:8px;top:-80px;z-index:30;background:var(--navy);color:#fff;padding:10px 16px;border-radius:6px;font-weight:700;text-decoration:none;outline:3px solid var(--gold);outline-offset:2px}.skip:focus,.skip:focus-visible{top:8px}#beranda:focus{outline:none}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.drift{animation:none!important}}
 .rule{width:64px;height:3px;background:var(--gold);margin:0 0 18px;border-radius:2px}
 nav{position:sticky;top:0;z-index:9;background:#fff;color:var(--navy);border-bottom:3px solid var(--gold)}
@@ -55,8 +56,8 @@ nav .wrap{display:flex;align-items:center;gap:16px;padding:8px max(5vw,16px);fle
 .brand small{display:block;font-family:Montserrat,sans-serif;font-size:10px;letter-spacing:.12em;color:var(--gold);margin-top:3px}
 nav ul{display:flex;gap:4px 6px;list-style:none;margin:0 0 0 auto;padding:0;flex-wrap:wrap}nav ul li{flex:none}
 nav ul a{display:block;padding:9px 9px;text-decoration:none;border-radius:6px;font-weight:600;font-size:14px}
-nav ul a:hover,nav ul a:focus-visible{background:#eef2fb;outline:none}
-nav ul a.cv{background:var(--navy);color:#fff}
+nav ul a:hover{background:#eef2fb}nav ul a:focus-visible{background:#eef2fb;outline:3px solid #0b2466;outline-offset:2px}
+nav ul a.cv{background:var(--navy);color:#fff}nav ul a.cv:focus-visible{background:var(--navy);color:#fff;outline:3px solid #0b2466;outline-offset:2px}
 .hero{position:relative;background:linear-gradient(160deg,#0b2466 0%,#0f2f80 55%,#1a56b8 100%);color:#fff;overflow:hidden}
 .hero .wrap{position:relative;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:48px;align-items:center}
 .hero p{color:#d5def3;font-size:17px}
@@ -102,7 +103,7 @@ nav ul a.cv{background:var(--navy);color:#fff}
 .mail{font-family:Montserrat,sans-serif;font-weight:700;font-size:clamp(20px,2.6vw,28px);color:var(--gold2);overflow-wrap:anywhere}
 .links{list-style:none;padding:0;margin:0;display:grid;gap:10px}
 .links a{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 18px;border-radius:10px;background:#12307f;text-decoration:none;font-weight:600;border:1px solid #23439a}
-.links a:hover,.links a:focus-visible{border-color:var(--gold);outline:none}
+.links a:hover{border-color:var(--gold)}.links a:focus-visible{border-color:var(--gold2);outline:3px solid #e8c164;outline-offset:2px}
 .links a span{margin-left:auto;font-weight:400;color:#d5def3;font-size:14px;text-align:right}
 footer{padding:24px max(5vw,16px);font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
 @media(max-width:900px){.hero .wrap,.media,.contact .wrap{grid-template-columns:minmax(0,1fr)}.grid3,.group,.leaders{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}nav ul{margin:0;width:100%}.plate{max-width:360px}}
@@ -142,7 +143,7 @@ footer.osc-foot{padding-bottom:104px}
 </style>
 </head>
 <body>
-
+<a class="skip" data-i18n="skip" href="#beranda">Lewati ke konten</a>
 <nav><div class="wrap">
   <a class="brand" href="#beranda"><img src="img/mark.png" alt="Logo OSC" width="80" height="46"><span>OSHER<small>SAMUDRA CREWING</small></span></a>
   <ul>
@@ -163,7 +164,7 @@ footer.osc-foot{padding-bottom:104px}
   <div class="lang" role="group" aria-label="Bahasa / Language"><button type="button" data-l="id" aria-pressed="true">ID</button><button type="button" data-l="en" aria-pressed="false">EN</button></div>
 </div></nav>
 
-<header class="band hero" id="beranda">
+<header class="band hero" id="beranda" tabindex="-1">
   <svg class="waves" viewBox="0 0 1200 600" preserveAspectRatio="none" aria-hidden="true">
     <g fill="none" stroke="#e8c164" stroke-width="1.5">
       <path d="M-20 90 C260 10 520 170 800 70 S1120 20 1240 60" opacity=".55"/>
@@ -341,6 +342,7 @@ const EN = {
 "pr_pay": "How to order: register as a principal on the OSC Portal, submit a crew request, then pay the invoice. Invoices below Rp100 million can be paid online through Midtrans (BNI/BSI and other bank virtual accounts, QRIS, GoPay); invoices of Rp100 million or more are paid by direct bank transfer to the official PT Osher Samudra Crewing account shown on the invoice in the OSC Portal.",
 "pr_btn": "Order through the OSC Portal",
 "nav_portal": "Portal Login",
+"skip": "Skip to content",
 "install": "Install OSC App",
 "ih_title": "Install the OSC app on your phone",
 "ih_android": "<b>Android (Chrome):</b> tap the &#8942; menu at the top right, then choose <b>Install app</b> or <b>Add to Home screen</b>.",
@@ -431,6 +433,8 @@ const T = {
   id: {copied:'Email tersalin', fbSoon:'', open:'Buka ', fallback:'Umpan langsung tampil saat website dibuka di osc-crew.com. Sementara itu, buka kanalnya langsung:', copyright:'', d:['Video penuh','Reels','Bagikan ulang','osc-crew.com']},
   en: {copied:'Email copied', fbSoon:'', open:'Open ', fallback:'Live feeds appear when the site is opened at osc-crew.com. Meanwhile, open the channel directly:', copyright:'', d:['Full video','Reels','Reshare','osc-crew.com']}
 };
+// UX-SKIP-01: lompat ke konten memindahkan fokus DOM, bukan hanya menggulir.
+document.querySelector('a.skip').addEventListener('click', e => { const t = document.getElementById('beranda'); if (!t) return; e.preventDefault(); t.focus({preventScroll: true}); t.scrollIntoView(); try { history.replaceState(history.state, '', '#beranda'); } catch (x) {} });
 const i18nEls = [...document.querySelectorAll('[data-i18n]')];
 i18nEls.forEach(el => { el.dataset.idText = el.innerHTML; });
 const setLang = l => {
