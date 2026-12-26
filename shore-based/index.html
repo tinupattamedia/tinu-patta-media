@@ -68,6 +68,7 @@ footer{padding:24px max(5vw,16px);font-size:14px;color:var(--mute);border-top:1p
 html{scroll-padding-top:80px}
 /* A11Y-NAV-01: menu atas tidak menempel di layar < 1280px (menu berbaris banyak menutupi fokus/isi); desktop tetap menempel */
 @media (max-width:1279.98px){nav{position:static}html{scroll-padding-top:0}}
+footer.osc-foot{padding-bottom:104px}
 </style>
 </head>
 <body>
@@ -138,7 +139,7 @@ html{scroll-padding-top:80px}
 </div></section>
 </main>
 
-<footer>© <span id="yr"></span> PT Osher Samudra Crewing · Balikpapan, Kalimantan Timur · <a href="/">osc-crew.com</a></footer>
+<footer class="osc-foot"><style>.osc-foot{background:#0b1f4d;color:#d9e1f2;padding:36px max(5vw,16px) 28px;font-size:14px;line-height:1.6;border-top:3px solid #c9a23a}.osc-foot .fwrap{max-width:1180px;margin:0 auto}.osc-foot .fgrid{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:24px}.osc-foot h2{font:700 15px Montserrat,Inter,sans-serif;color:#fff;margin:0 0 10px;letter-spacing:.02em}.osc-foot ul{list-style:none;margin:0;padding:0}.osc-foot li{margin:0 0 6px}.osc-foot a{color:#d9e1f2;text-decoration:underline;text-underline-offset:2px}.osc-foot a:hover,.osc-foot a:focus-visible{color:#fff}.osc-foot a:focus-visible{outline:2px solid #c9a23a;outline-offset:2px}.osc-foot .fbrand b{display:block;color:#fff;font:700 16px Montserrat,Inter,sans-serif}.osc-foot .fbot{border-top:1px solid rgba(255,255,255,.18);margin-top:24px;padding-top:16px;display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between}@media(max-width:900px){.osc-foot .fgrid{grid-template-columns:1fr 1fr}}@media(max-width:520px){.osc-foot .fgrid{grid-template-columns:minmax(0,1fr)}}</style><div class="fwrap"><div class="fgrid"><div class="fbrand"><b>PT Osher Samudra Crewing</b><p><span data-i18n="f_tag">Crew Agency • Crew Management • Marine Documentation</span></p><p><span data-i18n="f_loc">Balikpapan, Kalimantan Timur, Indonesia</span></p><p>recruitment@osc-crew.com</p></div><div><h2><span data-i18n="f_seek">Pencari kerja</span></h2><ul><li><a href="/cari-kerja/" data-href-en="/en/find-a-job/" data-i18n="f_jobs">Cari Kerja OSC</a></li><li><a href="/jalur-pelaut/" data-href-en="/en/seafarer-pathway/" data-i18n="f_path">Jalur Pelaut</a></li><li><a href="/sertifikasi-pelaut/" data-href-en="/en/seafarer-certification/" data-i18n="f_cert">Sertifikasi</a></li><li><a href="/karier/" data-href-en="/en/career-guide/" data-i18n="f_guide">Panduan Karier</a></li><li><a href="/shore-based/kandidat/" data-href-en="/en/shore-based/candidates/" data-i18n="f_shore">Kandidat darat</a></li><li><a href="/portal/?daftar=crew" data-i18n="f_reg">Daftar di Portal OSC</a></li></ul></div><div><h2><span data-i18n="f_emp">Perusahaan</span></h2><ul><li><a href="/perusahaan/" data-href-en="/en/employers/" data-i18n="f_b2b">Untuk Perusahaan</a></li><li><a href="/shore-based/" data-i18n="f_sb">Tenaga kerja darat (Shore-Based)</a></li><li><a href="/perusahaan/#kontak-b2b" data-href-en="/en/employers/#kontak-b2b" data-i18n="f_req">Ajukan kebutuhan tenaga kerja</a></li><li><a href="/portal/" data-i18n="f_portal">Login Portal</a></li></ul></div><div><h2><span data-i18n="f_osc">OSC</span></h2><ul><li><a href="/" data-i18n="f_home">Beranda</a></li><li><a href="/#layanan" data-i18n="f_svc">Layanan</a></li><li><a href="/#kontak" data-i18n="f_contact">Kontak</a></li><li><a href="/karier/#waspada" data-href-en="/en/career-guide/#waspada" data-i18n="f_fraud">Waspada penipuan rekrutmen</a></li></ul></div></div><div class="fbot"><span>© <span id="yr">2026</span> PT Osher Samudra Crewing</span><span><span data-i18n="f_nofee">OSC tidak memungut biaya rekrutmen dari kandidat. Kontak resmi hanya email @osc-crew.com dan WhatsApp 0857-5304-6384.</span></span></div></div></footer>
 
 <script>
 const EN = {
@@ -146,6 +147,26 @@ const EN = {
 "nav_services": "Services",
 "nav_seafarer": "Seafarer Pathway",
 "nav_jobs": "Find a Job",
+"f_seek": "Job seekers",
+"f_emp": "Employers",
+"f_osc": "OSC",
+"f_jobs": "Find a Job OSC",
+"f_path": "Seafarer Pathway",
+"f_cert": "Certification",
+"f_guide": "Career Guide",
+"f_shore": "Onshore candidates",
+"f_reg": "Register on the OSC Portal",
+"f_b2b": "For Employers",
+"f_sb": "Onshore workforce (Shore-Based)",
+"f_req": "Submit workforce requirements",
+"f_portal": "Portal login",
+"f_home": "Home",
+"f_svc": "Services",
+"f_contact": "Contact",
+"f_fraud": "Recruitment fraud warning",
+"f_tag": "Crew Agency • Crew Management • Marine Documentation",
+"f_nofee": "OSC never charges candidates recruitment fees. Official contact only via @osc-crew.com email and WhatsApp +62 857-5304-6384.",
+"f_loc": "Balikpapan, East Kalimantan, Indonesia",
 "nav_emp": "Employers",
 "nav_cert": "Certification",
 "door_h": "Choose your path",
@@ -190,6 +211,7 @@ const setLang = l => {
   els.forEach(el => { const k = el.dataset.i18n; el.innerHTML = (l === 'en' && EN[k]) ? EN[k] : el.dataset.idText; });
   document.querySelectorAll('a[data-i18n="nav_cert"]').forEach(a => { a.setAttribute('href', l === 'en' ? '/en/seafarer-certification/' : '/sertifikasi-pelaut/'); });
   document.querySelectorAll('a[data-door="cand"]').forEach(a => { a.setAttribute('href', l === 'en' ? '/en/shore-based/candidates/' : '/shore-based/kandidat/'); });
+  document.querySelectorAll('a[data-href-en]').forEach(x => { if (!x.dataset.hrefId) x.dataset.hrefId = x.getAttribute('href'); x.setAttribute('href', l === 'en' ? x.dataset.hrefEn : x.dataset.hrefId); });
   document.querySelectorAll('a[data-door="jobs"]').forEach(a => { a.setAttribute('href', l === 'en' ? '/en/find-a-job/' : '/cari-kerja/'); });
   document.querySelectorAll('a[data-door="emp"]').forEach(a => { a.setAttribute('href', l === 'en' ? '/en/employers/' : '/perusahaan/'); });
   document.querySelectorAll('.lang button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === l)));
