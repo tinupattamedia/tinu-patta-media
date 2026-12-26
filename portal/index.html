@@ -727,10 +727,10 @@ async function wireFleet() {
       if (ROWS.length > FL_MAX || !ROWS.every(flValid)) { draw(); note(m,'err',t('flBad')); return; }
       if (flStatus(ROWS).some(x => x.s === 'dup')) { draw(); note(m,'err',t('flDup')); return; }
       b.disabled = true; const rows = ROWS.map(x => ({ vesselCode: x.vesselCode, documentClass: x.documentClass, expiry: x.expiry, leadDays: x.leadDays, enabled: x.enabled }));
-      try { await runTransaction(db, async tx => { if (!live()) throw Object.assign(new Error('session'), { code: 'osc/session' }); const s = await tx.get(ref); const cur = s.exists() && s.data().updatedAt && s.data().updatedAt.toMillis ? s.data().updatedAt.toMillis() : null;
+      try { await runTransaction(db, async tx => { if (!live()) throw Object.assign(new Error('session'), { code: 'osc/session' }); const s = await tx.get(ref); if (!live()) throw Object.assign(new Error('session'), { code: 'osc/session' }); const cur = s.exists() && s.data().updatedAt && s.data().updatedAt.toMillis ? s.data().updatedAt.toMillis() : null;
           if (s.exists() && cur === null) throw Object.assign(new Error('corrupt'), { code: 'osc/corrupt' });
           if (cur !== REV) throw Object.assign(new Error('conflict'), { code: 'osc/conflict' });
-          if (rows.length) tx.set(ref, { schemaVersion: 1, rows, updatedAt: serverTimestamp() }); else if (s.exists()) tx.delete(ref); });
+          if (!live()) throw Object.assign(new Error('session'), { code: 'osc/session' }); if (rows.length) tx.set(ref, { schemaVersion: 1, rows, updatedAt: serverTimestamp() }); else if (s.exists()) tx.delete(ref); });
         if (!live()) return stop(); await load(); if (live()) note($('#flm'),'ok',t('remSaved')); }
       catch (x) { if (!live() || (x && (x.code === 'osc/session' || x.code === 'osc/corrupt'))) return stop(); if (x && x.code === 'osc/conflict') { await load(); note($('#flm'),'err',t('flConflict')); } else { b.disabled = false; note(m,'err',errText(x)); } } }); };
   const load = async () => { if (!live()) return stop(); try { const s = await getDocFromServer(ref); if (!live()) return stop(); if (!s.metadata || s.metadata.fromCache !== false || s.metadata.hasPendingWrites !== false) throw new Error('stale');
