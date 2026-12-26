@@ -1,0 +1,32 @@
+{
+ "generated": "2026-12-26",
+ "jobs": [
+  {
+   "id": "OSC-2612-01",
+   "title_id": "Chief Engineer (KKM) — Kapal Tanker",
+   "title_en": "Chief Engineer — Oil Tanker",
+   "kind": "laut",
+   "valid_through": "2027-01-09",
+   "url_id": "/cari-kerja/chief-engineer-oil-tanker-osc-2612-01/",
+   "url_en": "/en/find-a-job/chief-engineer-oil-tanker-osc-2612-01/"
+  },
+  {
+   "id": "OSC-2612-02",
+   "title_id": "2nd Engineer (Masinis II) — Kapal Tanker",
+   "title_en": "Second Engineer — Oil Tanker",
+   "kind": "laut",
+   "valid_through": "2027-01-09",
+   "url_id": "/cari-kerja/second-engineer-oil-tanker-osc-2612-02/",
+   "url_en": "/en/find-a-job/second-engineer-oil-tanker-osc-2612-02/"
+  },
+  {
+   "id": "OSC-2612-03",
+   "title_id": "Masinis II — Kapal Tugboat",
+   "title_en": "Second Engineer — Tugboat",
+   "kind": "laut",
+   "valid_through": "2027-01-09",
+   "url_id": "/cari-kerja/second-engineer-tugboat-osc-2612-03/",
+   "url_en": "/en/find-a-job/second-engineer-tugboat-osc-2612-03/"
+  }
+ ]
+}
