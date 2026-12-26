@@ -81,6 +81,7 @@ nav ul a:focus-visible,.card:focus-visible{outline:3px solid var(--royal);outlin
 /* A11Y-NAV-01: menu atas tidak menempel di layar < 1280px (menu berbaris banyak menutupi fokus/isi); desktop tetap menempel */
 @media (max-width:1279.98px){nav{position:static}html{scroll-padding-top:0}}
 .cert-scroll{overflow-x:auto;max-width:100%;margin:12px 0}.cert-scroll:focus-visible,summary:focus-visible{outline:3px solid var(--royal);outline-offset:3px}.cert-table{border-collapse:collapse;width:100%;min-width:640px;font-size:14px;background:#fff}.cert-table th,.cert-table td{border:1px solid var(--line);padding:10px;text-align:left;vertical-align:top}.cert-table thead th{background:var(--navy);color:#fff}.cert-table caption{text-align:left;padding:8px 0;font-weight:600;color:var(--navy)}details>summary{cursor:pointer;font-weight:700;color:var(--navy);padding:12px 0}
+#direktori-diklat [hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -138,6 +139,7 @@ nav ul a:focus-visible,.card:focus-visible{outline:3px solid var(--royal);outlin
 <tr><th scope="row">02</th><td>COE</td><td>Endorsement</td><td>Pembaruan / Renewal</td><td>2027-04-30</td><td>Jakarta</td><td>Konfirmasi / Confirm</td></tr>
 <tr><th scope="row">03</th><td>COP</td><td>BST</td><td>Penyegaran / Refresher</td><td>2027-05-31</td><td>Makassar</td><td>Belum memilih / Undecided</td></tr></tbody></table></div><p>Portal OSC memiliki pengingat pribadi COC dan COP. Gunakan akun untuk pengingat yang tersedia; pengajuan sertifikasi multi-item sedang dikembangkan.</p><a class="btn" href="/portal/?lang=id">Buka Portal OSC</a></div></section>
 <section class="band" id="direktori-diklat"><div class="wrap"><div class="rule"></div><h2>Direktori lembaga diklat pelayaran Indonesia</h2><p>Rujukan 27 Desember 2026: arsip resmi 2024 berisi 110 entri (34 perguruan tinggi, 36 SMK, 40 training center). Empat puluh entri training center dipasangkan dengan direktori daring pemerintah (33 ditandai aktif dan 7 tidak aktif); keduanya tidak dijumlahkan sebagai lembaga berbeda. Nomor 34 muncul pada dua kategori arsip. Status terkini 70 entri lainnya belum diverifikasi. Daftar bukan bukti cakupan nasional lengkap, approval program terkini, ketersediaan atau kemitraan OSC.</p><p>Kalimantan Timur: PIP Balikpapan, Politeknik Negeri Samarinda dan SMK Pelayaran Kalimantan Samarinda tercatat di arsip. Konfirmasikan program dan penerbit secara langsung.</p>
+<div id="cert-filter" hidden class="box" style="margin:18px 0"><h3>Cari dalam direktori</h3><p class="note">Cari nama lembaga atau wilayah saja. Jangan masukkan data pribadi; penyaringan dilakukan di perangkat Anda tanpa pengiriman.</p><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))"><div><label for="cert-filter-q">Nama atau wilayah</label><input id="cert-filter-q" type="search" autocomplete="off" maxlength="80" style="width:100%;min-height:44px;padding:8px"></div><div><label for="cert-filter-cat">Jenis lembaga</label><select id="cert-filter-cat" style="width:100%;min-height:44px;padding:8px"><option value="all">Semua</option><option value="PT">Perguruan tinggi</option><option value="SMK">SMK</option><option value="TC">Training center</option></select></div><div><label for="cert-filter-status">Status dalam sumber daring</label><select id="cert-filter-status" style="width:100%;min-height:44px;padding:8px"><option value="all">Semua</option><option value="active">Aktif (sumber)</option><option value="inactive">Tidak aktif (sumber)</option><option value="unknown">Belum diverifikasi</option></select></div></div><button type="button" id="cert-filter-reset" style="min-height:44px;margin-top:10px">Atur ulang</button><p id="cert-filter-count" role="status" aria-live="polite"></p></div>
 <details><summary>Perguruan tinggi — 34 entri</summary><div class="cert-scroll" tabindex="0" role="region" aria-label="Perguruan tinggi — 34 entri"><table class="cert-table"><caption>Perguruan tinggi — 34 entri</caption><thead><tr><th scope="col">No. 2024</th><th scope="col">Lembaga</th><th scope="col">Kota/wilayah</th><th scope="col">Catatan 2024</th><th scope="col">No. daring</th><th scope="col">Kategori daring</th><th scope="col">Status daring</th></tr></thead><tbody><tr><th scope="row">1</th><td>STIP JAKARTA</td><td>Jakarta</td><td>Status tidak dicantumkan</td><td>—</td><td>—</td><td>Belum diverifikasi</td></tr>
 <tr><th scope="row">2</th><td>BP3IP JAKARTA</td><td>Jakarta</td><td>Status tidak dicantumkan</td><td>—</td><td>—</td><td>Belum diverifikasi</td></tr>
 <tr><th scope="row">3</th><td>PIP SEMARANG</td><td>Semarang</td><td>Status tidak dicantumkan</td><td>—</td><td>—</td><td>Belum diverifikasi</td></tr>
@@ -291,9 +293,44 @@ nav ul a:focus-visible,.card:focus-visible{outline:3px solid var(--royal);outlin
   <div class="rule"></div>
   <h2>Navigasi</h2>
   <div class="btns"><a class="btn" href="/jalur-pelaut/">Baca Jalur Pelaut</a><a class="btn o" href="/">Kembali ke Beranda</a></div>
-  <div class="box note" style="margin-top:24px">Jangan kirim data pribadi, salinan sertifikat, nomor identitas, OTP, atau kata sandi melalui chat maupun media sosial. Informasi di halaman ini bersifat umum dan dapat berubah mengikuti ketentuan yang berlaku.</div><div class="box note" style="margin-top:12px"><strong>Privasi:</strong> Halaman ini tidak memuat formulir, cookie, atau skrip dan tidak meminta data Anda. Seperti situs web pada umumnya, penyedia hosting dapat mencatat data teknis akses (misalnya alamat IP dan jenis peramban) untuk keamanan dan operasional situs.</div>
+  <div class="box note" style="margin-top:24px">Jangan kirim data pribadi, salinan sertifikat, nomor identitas, OTP, atau kata sandi melalui chat maupun media sosial. Informasi di halaman ini bersifat umum dan dapat berubah mengikuti ketentuan yang berlaku.</div><div class="box note" style="margin-top:12px"><strong>Privasi:</strong> Halaman ini tidak memuat formulir pengiriman atau cookie. Penyaring direktori menggunakan skrip lokal yang tidak mengirim, menyimpan, atau mencatat kata pencarian. Jangan masukkan data pribadi. Seperti situs web pada umumnya, penyedia hosting dapat mencatat data teknis akses (misalnya alamat IP dan jenis peramban) untuk keamanan dan operasional situs.</div>
 </div></section>
 </main>
 <footer class="osc-foot"><style>.osc-foot{background:#0b1f4d;color:#d9e1f2;padding:36px max(5vw,16px) 28px;font-size:14px;line-height:1.6;border-top:3px solid #c9a23a}.osc-foot .fwrap{max-width:1180px;margin:0 auto}.osc-foot .fgrid{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:24px}.osc-foot h2{font:700 15px Montserrat,Inter,sans-serif;color:#fff;margin:0 0 10px;letter-spacing:.02em}.osc-foot ul{list-style:none;margin:0;padding:0}.osc-foot li{margin:0 0 6px}.osc-foot a{color:#d9e1f2;text-decoration:underline;text-underline-offset:2px}.osc-foot a:hover,.osc-foot a:focus-visible{color:#fff}.osc-foot a:focus-visible{outline:2px solid #c9a23a;outline-offset:2px}.osc-foot .fbrand b{display:block;color:#fff;font:700 16px Montserrat,Inter,sans-serif}.osc-foot .fbot{border-top:1px solid rgba(255,255,255,.18);margin-top:24px;padding-top:16px;display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between}@media(max-width:900px){.osc-foot .fgrid{grid-template-columns:1fr 1fr}}@media(max-width:520px){.osc-foot .fgrid{grid-template-columns:minmax(0,1fr)}}</style><div class="fwrap"><div class="fgrid"><div class="fbrand"><b>PT Osher Samudra Crewing</b><p>Crew Agency • Crew Management • Marine Documentation</p><p>Balikpapan, Kalimantan Timur, Indonesia</p><p>recruitment@osc-crew.com</p></div><div><h2>Pencari kerja</h2><ul><li><a href="/cari-kerja/">Cari Kerja OSC</a></li><li><a href="/jalur-pelaut/">Jalur Pelaut</a></li><li><a href="/sertifikasi-pelaut/">Sertifikasi</a></li><li><a href="/karier/">Panduan Karier</a></li><li><a href="/shore-based/kandidat/">Kandidat darat</a></li><li><a href="/portal/?daftar=crew&amp;lang=id">Daftar di Portal OSC</a></li></ul></div><div><h2>Perusahaan</h2><ul><li><a href="/perusahaan/">Untuk Perusahaan</a></li><li><a href="/shore-based/">Tenaga kerja darat (Shore-Based)</a></li><li><a href="/perusahaan/#kontak-b2b">Ajukan kebutuhan tenaga kerja</a></li><li><a href="/portal/?lang=id">Login Portal</a></li></ul></div><div><h2>OSC</h2><ul><li><a href="/">Beranda</a></li><li><a href="/#layanan">Layanan</a></li><li><a href="/#kontak">Kontak</a></li><li><a href="/karier/#waspada">Waspada penipuan rekrutmen</a></li></ul></div></div><div class="fbot"><span>© 2026 PT Osher Samudra Crewing</span><span>OSC tidak memungut biaya rekrutmen dari kandidat. Kontak resmi hanya email @osc-crew.com dan WhatsApp 0857-5304-6384.</span></div></div></footer>
+<script>
+(() => {
+  'use strict';
+  const root=document.getElementById('direktori-diklat');
+  const controls=document.getElementById('cert-filter');
+  if (!root || !controls) return;
+  const q=document.getElementById('cert-filter-q'), cat=document.getElementById('cert-filter-cat'), status=document.getElementById('cert-filter-status'), count=document.getElementById('cert-filter-count'), reset=document.getElementById('cert-filter-reset');
+  if (!q || !cat || !status || !count || !reset) return;
+  const groups=Array.from(root.querySelectorAll('details'));
+  if (groups.length!==3) return;
+  const categories=['PT','SMK','TC'], statusMap={'Aktif (sumber)':'active','Tidak aktif (sumber)':'inactive','Belum diverifikasi':'unknown','Active (source)':'active','Inactive (source)':'inactive','Not verified':'unknown'};
+  const records=groups.map((g,i)=>Array.from(g.querySelectorAll('tbody tr')).map(el=>({el,category:categories[i],text:[el.cells[1].textContent,el.cells[2].textContent].join(' '),status:statusMap[el.cells[6].textContent.trim()]})));
+  if (records.map(x=>x.length).join(',')!=='34,36,40' || records.some(group=>group.some(row=>!row.status))) return;
+  const normalize=value=>String(value).normalize('NFKC').toLowerCase().trim().replace(/\s+/g,' ');
+  const matches=(row,query,category,sourceStatus)=>normalize(row.text).includes(normalize(query)) && (category==='all'||row.category===category) && (sourceStatus==='all'||row.status===sourceStatus);
+  let filtering=false,previousOpen=[];
+  function update(){
+    const search=normalize(q.value), category=cat.value, sourceStatus=status.value;
+    const active=search!==''||category!=='all'||sourceStatus!=='all';
+    if(active&&!filtering) previousOpen=groups.map(g=>g.open);
+    let total=0;
+    groups.forEach((g,i)=>{
+      let n=0;records[i].forEach(r=>{const ok=matches(r,search,category,sourceStatus);r.el.hidden=!ok;if(ok)n++;});
+      total+=n;g.hidden=active&&n===0;
+      if(active&&n>0)g.open=true;
+      if(!active&&filtering)g.open=previousOpen[i];
+    });
+    filtering=active;
+    count.textContent=(root.ownerDocument.documentElement.lang==='en'?'Matching source entries: ':'Entri sumber ditemukan: ')+total+' / 110';
+  }
+  q.addEventListener('input',update);cat.addEventListener('change',update);status.addEventListener('change',update);
+  reset.addEventListener('click',()=>{q.value='';cat.value='all';status.value='all';update();q.focus();});
+  update();controls.hidden=false;
+})();
+</script>
 </body>
 </html>
