@@ -203,7 +203,7 @@ async function verifyState(u) {
 /* ---------------- State & routing ---------------- */
 let USER = null, PROFILE = null;
 const isAdmin = () => USER && USER.email === ADMIN_EMAIL && USER.emailVerified;
-$('#logout').addEventListener('click', async () => { await signOut(auth); });
+$('#logout').addEventListener('click', async () => { jobClear(); await signOut(auth); });
 
 onAuthStateChanged(auth, async u => {
   USER = u; PROFILE = null;
@@ -348,6 +348,7 @@ function wireAccountDelete(role) {
         if (role === 'crew') {
           const fs = await getDocs(collection(db,'crews',u.uid,'files'));
           for (const f of fs.docs) await deleteDoc(f.ref);
+          const ap = await getDocs(collection(db,'crews',u.uid,'apps')); for (const a of ap.docs) await deleteDoc(a.ref);
           await deleteDoc(doc(db,'crews',u.uid)).catch(()=>{});
         } else if (role === 'darat') {
           const sh = await getDocs(query(collection(db,'dshare'), where('daratUid','==',u.uid)));
@@ -480,7 +481,7 @@ function wireSvc(role) {
       if (services.includes('BPREP')) d.reason = $('#sv_rs').value;
       Object.keys(d).forEach(k => { if (d[k] === '') delete d[k]; });
       await addDoc(collection(db,'svcRequests'), d);
-      notify('svc_request', { ref: d.ref, requester: d.ownerRole, services: services.join(','), upt: d.upt, date: d.date });
+      notify('svc_request', { ref: d.ref, requester: d.ownerRole, services: services.join(',') });
       const msg = svcSummary(d);
       $('#svok').innerHTML = `<div class="msg ok">${esc(t('svcSent').replace('{ref}', d.ref))}</div><div class="row" style="margin-top:10px"><a class="btn gold" id="svwa" href="https://wa.me/${OSC_WA}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${t('svcWa')}</a><a class="btn line" id="svml" href="mailto:${OSC_MAIL}?subject=${encodeURIComponent((LANG==='en'?'Administration service request ':'Permintaan layanan administrasi ')+d.ref)}&body=${encodeURIComponent(msg)}">${t('svcMail')}</a></div>`;
       f.reset(); if (role !== 'principal') $('#sv_sea').value = PROFILE.name || ''; syncR(); $('#svm').innerHTML = ''; load();
@@ -501,17 +502,20 @@ async function jobLookup(id) { try { const r = await fetch('/cari-kerja/jobs.jso
 function jobNotice(html) { const a = $('#app'); if (!a) return; const d = document.createElement('div'); d.className = 'card'; d.id = 'jobapply'; d.innerHTML = html; a.insertBefore(d, a.children[1] || null); }
 async function wireJobOther() { if (!JOB_REQ) return; jobNotice(`<h2>${t('jobTitle')}</h2><div class="msg info">${esc(t('jobCrewOnly').replace('{job}', JOB_REQ))}</div>`); jobClear(); }
 async function wireJobCrew(uid, c) {
-  const mine = (c.appliedJobs||[]).filter(x => JOB_RE.test(x));
+  let mine = (c.appliedJobs||[]).filter(x => JOB_RE.test(x)); try { (await getDocs(collection(db,'crews',uid,'apps'))).docs.forEach(d => { if (JOB_RE.test(d.id) && !mine.includes(d.id)) mine.push(d.id); }); } catch (x) {}
   const listHtml = () => mine.length ? `<p class="muted" style="margin-top:10px">${t('jobMine')}: ${mine.map(esc).join(', ')}</p>` : '';
   if (!JOB_REQ) { if (mine.length) jobNotice(`<h2>${t('jobTitle')}</h2>${listHtml()}`); return; }
   const id = JOB_REQ, j = await jobLookup(id);
   if (!j) { jobNotice(`<h2>${t('jobTitle')}</h2><div class="msg info">${esc(t('jobGone').replace('{job}', id))}</div><p style="margin-top:10px"><a class="btn small line" href="${LANG==='en'?'/en/find-a-job/':'/cari-kerja/'}">${t('jobSeeAll')}</a></p>${listHtml()}`); jobClear(); return; }
   const title = LANG==='en' ? j.title_en : j.title_id, lbl = id + ' — ' + title;
-  if (mine.includes(id)) { jobNotice(`<h2>${t('jobTitle')}</h2><div class="msg ok">${esc(t('jobAlready').replace('{job}', lbl))}</div>${listHtml()}`); jobClear(); return; }
+  const already = () => { $('#jobapply').innerHTML = `<h2>${t('jobTitle')}</h2><div class="msg ok">${esc(t('jobAlready').replace('{job}', lbl))}</div>${listHtml()}`; };
+  if (mine.includes(id)) { jobNotice(''); already(); jobClear(); return; }
   jobNotice(`<h2>${t('jobTitle')}</h2><p class="muted">${t('jobFor')}:</p><p style="font-weight:700;font-size:18px;margin:6px 0">${esc(lbl)}</p><p class="muted">${t('jobApplyBy')} ${esc(j.valid_through)} · ${t('jobNoFee')}</p><div id="jam"></div><button class="btn gold" type="button" id="jab" style="margin-top:10px">${t('jobApply')}</button>${listHtml()}`);
   $('#jab').addEventListener('click', async e => { const b = e.currentTarget; if (b.disabled) return; b.disabled = true;
     try { const k = await jobLookup(id); if (!k) { note($('#jam'),'err',t('jobGone').replace('{job}', id)); jobClear(); return; }
-      await updateDoc(doc(db,'crews',uid), { appliedJobs: arrayUnion(id), updatedAt: serverTimestamp() });
+      // Dokumen per lowongan: hanya bisa dibuat sekali (aturan menolak tulis ulang), jadi notifikasi dikirim hanya untuk lamaran baru.
+      try { await setDoc(doc(db,'crews',uid,'apps',id), { job: id, createdAt: serverTimestamp() }); }
+      catch (x) { let ex = false; try { ex = (await getDoc(doc(db,'crews',uid,'apps',id))).exists(); } catch (y) {} if (ex) { if (!mine.includes(id)) mine.push(id); already(); jobClear(); return; } throw x; }
       notify('crew_apply', { job: id }); mine.push(id); jobClear();
       $('#jobapply').innerHTML = `<h2>${t('jobTitle')}</h2><div class="msg ok">${esc(t('jobDone').replace('{job}', lbl))}</div>${listHtml()}`;
     } catch (x) { b.disabled = false; note($('#jam'),'err',errText(x)); } });
@@ -569,10 +573,11 @@ async function crewDetail(c, admin, principals) {
   const deptLabel = c.dept ? t(c.dept) : '-';
   showDlg(`<h2>${esc(c.name)}</h2><p>${stBadge(c.status)}</p>
   <dl class="kv"><dt>${t('position')}</dt><dd>${esc(c.position||'-')}</dd><dt>${t('dept')}</dt><dd>${esc(deptLabel)}</dd><dt>${t('expYears')}</dt><dd>${esc(c.expYears||'-')}</dd>
-  <dt>${t('lastVessel')}</dt><dd>${esc(c.lastVessel||'-')}</dd><dt>${t('avail')}</dt><dd>${esc(c.availableFrom||'-')}</dd><dt>${t('certs')}</dt><dd>${esc((c.certs||[]).join(', ')||'-')}</dd><dt>${t('jobApplied')}</dt><dd>${esc((c.appliedJobs||[]).join(', ')||'-')}</dd>
+  <dt>${t('lastVessel')}</dt><dd>${esc(c.lastVessel||'-')}</dd><dt>${t('avail')}</dt><dd>${esc(c.availableFrom||'-')}</dd><dt>${t('certs')}</dt><dd>${esc((c.certs||[]).join(', ')||'-')}</dd>${admin?`<dt>${t('jobApplied')}</dt><dd id="capps">-</dd>`:''}
   ${admin?`<dt>${t('email')}</dt><dd>${esc(c.email)}</dd><dt>${t('phone')}</dt><dd>${esc(c.phone||'-')}</dd>`:''}<dt>${t('notes')}</dt><dd>${esc(c.notes||'-')}</dd></dl>
   <h3 style="margin-top:16px">${t('docs')}</h3>${filesHtml(files, false)}
   ${admin ? adminCrewTools(c, principals) : ''}`);
+  if (admin) getDocs(collection(db,'crews',c.uid,'apps')).then(q => { const e = $('#capps'); if (e) e.textContent = [...new Set([...(c.appliedJobs||[]), ...q.docs.map(d => d.id)])].join(', ') || '-'; }).catch(() => {});
   if (admin) wireAdminCrewTools(c, principals);
 }
 
