@@ -1073,8 +1073,11 @@ async function renderAdmin() {
   if (ADMIN_TAB === 'bsw') {
     pane.innerHTML = `<div class="card"><h3>${t('tBsw')}</h3><p class="muted">${t('bswLead')}</p><button class="btn gold" type="button" id="bswr">${t('bswRun')}</button><label for="bswp" style="font-size:13px;margin-top:10px">${t('bswPer')}</label><input type="month" id="bswp" style="max-width:200px"><div id="bswo" style="margin-top:14px"></div></div>`;
     let BSW = null; // REVENUE-01: data terakhir yang dibaca dipakai ulang untuk ganti periode, tanpa baca ulang database.
-    const bswDraw = () => { const out = $('#bswo'); if (!BSW || !out) return; const { services, internal, invoices, journals, credits, complete, capHit, asOf } = BSW;
-      const pv = ($('#bswp').value || '').trim(), period = pv ? pv : null;
+    const uid = USER?.uid, out = pane.querySelector('#bswo'), periodInput = pane.querySelector('#bswp'), run = pane.querySelector('#bswr');
+    const current = () => !!uid && USER?.uid === uid && isAdmin() && ADMIN_TAB === 'bsw' && pane.isConnected && out.isConnected && periodInput.isConnected && run.isConnected;
+    const discard = () => { BSW = null; if (out.isConnected) out.textContent = ''; if (run.isConnected) run.disabled = false; };
+    const bswDraw = () => { if (!current()) { discard(); return; } if (!BSW) return; const { services, internal, invoices, journals, credits, complete, capHit, asOf } = BSW;
+      const pv = (periodInput.value || '').trim(), period = pv ? pv : null;
       const res = buildBlackSwan({services, internal, invoices, journals, credits, complete: complete && [services,internal,invoices,journals,credits].every(Array.isArray), period, asOf, coverage: complete ? 'all-history-as-of' : null});
       const rp = n => 'Rp' + Number(n).toLocaleString('id-ID');
       if (!res.metrics) { out.innerHTML = `<div class="msg err">${esc(t(capHit ? 'bswCap' : 'bswInc'))}</div><p class="muted">${esc(res.status)}</p>`; return; }
@@ -1084,22 +1087,22 @@ async function renderAdmin() {
       for (const r of services) { const v = mpReview(r, ix.get(r.id) || {}); if (!v.done) continue; if (v.est === null || !Number.isSafeInteger(est + v.est)) { estX++; continue; } est += v.est; estN++; }
       const scope = t('bswScope').replace('{c}', period ? t('bswScopeP').replace('{p}', period) : t('bswScopeAll'));
       out.innerHTML = `<p class="muted">${t('bswAsOf')}: ${esc(asOf)} · ${esc(res.status)}</p><p class="msg info" style="font-size:12px" id="bswsc">${esc(scope)}</p><h4 style="margin:8px 0 4px">${esc(t('bswFunnel'))}</h4><div class="scroll"><table><tbody><tr><td><b>${t('bswEst')}</b></td><td style="text-align:right">${estN ? rp(est) : esc(t('unknownV'))}</td></tr><tr><td>${t('bswEstN')}</td><td style="text-align:right">${estN} / ${estX}</td></tr>${Object.keys(m).map(k => `<tr><td>${esc(t('bm_'+k))}</td><td style="text-align:right;font-variant-numeric:tabular-nums">${/Rp$/.test(k) ? rp(m[k]) : esc(String(m[k]))}</td></tr>`).join('')}</tbody></table></div><p class="muted" style="font-size:12px;margin-top:8px">${t('bswCash')}</p>`; };
-    $('#bswp').max = wita().slice(0,7); $('#bswp').addEventListener('change', bswDraw);
-    $('#bswr').addEventListener('click', async e => { const b = e.currentTarget, out = $('#bswo'); if (!isAdmin()) return;
+    periodInput.max = wita().slice(0,7); periodInput.addEventListener('change', bswDraw);
+    run.addEventListener('click', async e => { const b = e.currentTarget; if (!current()) { discard(); return; } if (b.disabled) return;
       // Batas baca: maks 250 dokumen per koleksi (5 koleksi) per hitung, dan sekali per 5 menit per sesi. Tanpa penyimpanan sesi -> tidak menghitung.
       const COOL = 5*60*1000; let last = 0; try { last = Number(sessionStorage.getItem('osc_bsw_at') || 0); sessionStorage.setItem('osc_bsw_probe','1'); sessionStorage.removeItem('osc_bsw_probe'); } catch (x) { out.innerHTML = `<div class="msg err">${esc(t('bswNoStore'))}</div>`; return; }
       const wait = last + COOL - Date.now(); if (wait > 0) { out.innerHTML = `<div class="msg info">${esc(t('bswWait').replace('{m}', String(Math.ceil(wait/60000))))}</div>`; return; }
       try { sessionStorage.setItem('osc_bsw_at', String(Date.now())); } catch (x) { out.innerHTML = `<div class="msg err">${esc(t('bswNoStore'))}</div>`; return; }
-      b.disabled = true; out.innerHTML = `<p class="muted">${t('loading')}</p>`;
+      BSW = null; b.disabled = true; out.innerHTML = `<p class="muted">${t('loading')}</p>`;
       const CAP = 250, asOf = wita(); let complete = true, capHit = false;
       const rd = async c => { try { const q = await getDocsFromServer(query(collection(db,c), limit(CAP)));
-          if (q.metadata.fromCache || q.metadata.hasPendingWrites || q.docs.length !== q.size) { complete = false; return null; }
+          if (!q || q.metadata?.fromCache !== false || q.metadata?.hasPendingWrites !== false || !Array.isArray(q.docs) || !Number.isSafeInteger(q.size) || q.size < 0 || q.docs.length !== q.size) { complete = false; return null; }
           if (q.size >= CAP) { complete = false; capHit = true; return null; }
           const seen = new Set(), rows = [];
-          for (const d of q.docs) { const v = d.data(); if (typeof d.id !== 'string' || !d.id || seen.has(d.id) || ('id' in v && v.id !== d.id)) { complete = false; return null; } seen.add(d.id); rows.push({...v, id: d.id}); }
+          for (const d of q.docs) { const v = d.data(); if (typeof d.id !== 'string' || !d.id.trim() || seen.has(d.id) || !v || typeof v !== 'object' || Array.isArray(v) || ('id' in v && v.id !== d.id)) { complete = false; return null; } seen.add(d.id); rows.push({...v, id: d.id}); }
           return rows; } catch (x) { complete = false; return null; } };
       const [services, internal, invoices, journals, credits] = await Promise.all(['svcRequests','svcInternal','invoices','invoiceJournal','bankCredits'].map(rd));
-      if (!out.isConnected || ADMIN_TAB !== 'bsw') return;
+      if (!current()) { discard(); return; }
       BSW = { services, internal, invoices, journals, credits, complete, capHit, asOf }; bswDraw(); b.disabled = false; });
   }
   if (ADMIN_TAB === 'darat') {
