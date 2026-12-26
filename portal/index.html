@@ -760,13 +760,26 @@ function flStatus(rows) { const today = remDayN(wita()), key = x => x.vesselCode
   rows.forEach(x => { if (flValid(x)) cnt.set(key(x), (cnt.get(key(x)) || 0) + 1); });
   return rows.map(x => { if (!flValid(x) || !Number.isFinite(today)) return { s: 'unknown' }; if (cnt.get(key(x)) > 1) return { s: 'dup' }; if (!x.enabled) return { s: 'off' };
     const left = flDay(x.expiry) - today; return left < 0 ? { s: 'expired', d: -left } : left === 0 ? { s: 'today' } : left <= x.leadDays ? { s: 'due', d: left } : { s: 'ok', d: left }; }); }
+// FLEET-TO-SERVICE-01: local summary of existing validated fleet statuses; no new read/write.
+function flServiceSummary(statuses){
+  const o={overdue:0,h7:0,h14:0,h30:0,later:0,unknown:0,off:0};
+  for(const x of statuses){
+    if(!x||typeof x!=='object'){o.unknown++;continue;}
+    if(x.s==='off'){o.off++;continue;}
+    if(x.s==='today'){o.h7++;continue;}
+    if(x.s==='expired'&&Number.isSafeInteger(x.d)&&x.d>0){o.overdue++;continue;}
+    if(['due','ok'].includes(x.s)&&Number.isSafeInteger(x.d)&&x.d>0){if(x.d<=7)o.h7++;else if(x.d<=14)o.h14++;else if(x.d<=30)o.h30++;else o.later++;continue;}
+    o.unknown++;
+  }
+  return o;
+}
 async function wireFleet() {
-  const box = $('#flb'); if (!box || !USER) return; const uid = USER.uid, ref = doc(db,'fleetRegisters',uid); let REV = null, ROWS = [];
+  const box = $('#flb'); if (!box || !USER) return; const uid = USER.uid, ref = doc(db,'fleetRegisters',uid); let REV = null, ROWS = [], FLDIRTY = false;
   // FLEET-02: sesi harus tetap pemilik yang sama, email terverifikasi, dan profil principal di setiap baca/gambar/ubah/simpan (juga setelah await).
   const live = () => !!(USER && USER.uid === uid && USER.emailVerified === true && PROFILE && PROFILE.role === 'principal' && box.isConnected);
   const stop = () => { if (box.isConnected) box.innerHTML = `<div class="msg err">${esc(t('flFail'))}</div>`; ROWS = []; REV = null; };
   const lbl = st => st.s === 'due' ? t('flSt_due').replace('{d}', st.d) : st.s === 'expired' ? t('flSt_expired').replace('{d}', st.d) : st.s === 'ok' ? t('flSt_ok').replace('{d}', st.d) : t('flSt_' + st.s);
-  const draw = () => { if (!live()) return stop(); const st = flStatus(ROWS);
+  const draw = () => { if (!live()) return stop(); const st = flStatus(ROWS), fls = flServiceSummary(st);
     box.innerHTML = `<div class="scroll"><table><thead><tr><th>${t('flCode')}</th><th>${t('flCls')}</th><th>${t('remExp')}</th><th>${t('remDays')}</th><th>${t('remOn')}</th><th>${t('status')}</th><th></th></tr></thead><tbody>${ROWS.map((x, i) => `<tr>
       <td><input data-fc="${i}" maxlength="32" value="${esc(typeof x.vesselCode === 'string' ? x.vesselCode : '')}" style="min-width:110px;text-transform:uppercase"></td>
       <td><select data-fk="${i}">${FL_CLS.map(c => `<option value="${c}" ${x.documentClass === c ? 'selected' : ''}>${esc(t('flC_' + c))}</option>`).join('')}</select></td>
@@ -774,11 +787,17 @@ async function wireFleet() {
       <td><select data-fl="${i}">${REM_LEAD.map(n => `<option value="${n}" ${(x.leadDays || 30) === n ? 'selected' : ''}>${esc(t('remDaysN').replace('{n}', n))}</option>`).join('')}</select></td>
       <td><input type="checkbox" data-fo="${i}" ${x.enabled !== false ? 'checked' : ''}></td><td data-fs="${i}">${esc(lbl(st[i]))}</td>
       <td><button class="btn small line" type="button" data-fd="${i}">${t('remDel')}</button></td></tr>`).join('')}</tbody></table></div>
+      ${FLDIRTY ? `<div id="flsvcSummary" class="msg info" role="status" style="margin-top:8px">${LANG==='en'?'Unsaved edits; save or refresh the register to recalculate.':'Ada perubahan belum disimpan; simpan atau muat ulang register untuk menghitung ulang.'}</div>` : `<div id="flsvcSummary" class="msg info" role="status" style="margin-top:8px"><b>${LANG==='en'?'Fleet target dates (self-reported)':'Tenggat armada (diisi sendiri)'}</b><p style="margin:4px 0">${LANG==='en'?'Overdue':'Lewat tenggat'}: ${fls.overdue} · 0–7: ${fls.h7} · 8–14: ${fls.h14} · 15–30: ${fls.h30} · &gt;30: ${fls.later} · ${LANG==='en'?'Unknown / duplicate':'Tidak diketahui / duplikat'}: ${fls.unknown} · ${LANG==='en'?'Disabled':'Nonaktif'}: ${fls.off}</p></div>`}
+      <p class="muted" style="font-size:12px">${LANG==='en'?'Check available administrative services separately; fleet dates do not establish service eligibility or a booking. No data is copied or sent.':'Periksa layanan administrasi yang tersedia secara terpisah; tenggat armada bukan bukti kelayakan atau pemesanan. Tidak ada data yang disalin atau dikirim.'}</p>
+      <button class="btn small line" type="button" id="flsvc">${LANG==='en'?'Review administration services':'Lihat layanan administrasi'}</button>
       <div class="row" style="margin-top:8px"><button class="btn small line" type="button" id="fladd" ${ROWS.length >= FL_MAX ? 'disabled' : ''}>${t('flAdd')}</button><button class="btn small gold" type="button" id="flsave">${t('remSave')}</button></div>
       <p class="muted" style="font-size:12px">${esc(t('flNote').replace('{n}', FL_MAX))}</p>`;
     const grab = () => { if (!live()) { stop(); return false; } ROWS = ROWS.map((x, i) => ({ vesselCode: box.querySelector(`[data-fc="${i}"]`).value.trim().toUpperCase(), documentClass: box.querySelector(`[data-fk="${i}"]`).value, expiry: box.querySelector(`[data-fe="${i}"]`).value, leadDays: Number(box.querySelector(`[data-fl="${i}"]`).value), enabled: box.querySelector(`[data-fo="${i}"]`).checked })); return true; };
-    $('#fladd').addEventListener('click', () => { if (!grab()) return; if (ROWS.length < FL_MAX) ROWS.push({ vesselCode: '', documentClass: 'registration', expiry: '', leadDays: 30, enabled: true }); draw(); });
-    box.querySelectorAll('[data-fd]').forEach(b => b.addEventListener('click', () => { if (!grab()) return; ROWS.splice(Number(b.dataset.fd), 1); draw(); }));
+    const flsvcDirty = () => { if (!live()) return stop(); FLDIRTY = true; const summary = box.querySelector('#flsvcSummary'); if (summary) summary.textContent = LANG==='en'?'Unsaved edits; save or refresh the register to recalculate.':'Ada perubahan belum disimpan; simpan atau muat ulang register untuk menghitung kembali.'; };
+    box.querySelectorAll('input,select').forEach(el => { el.addEventListener('input', flsvcDirty); el.addEventListener('change', flsvcDirty); });
+    box.querySelector('#flsvc').addEventListener('click', () => { if (!live()) return stop(); const target = $('#svc'); if (!target || !target.isConnected) return; const first = target.querySelector('input[name="svc"]:not(:disabled)'); target.scrollIntoView({block:'start'}); if (first && first.isConnected && live()) first.focus({preventScroll:true}); });
+    $('#fladd').addEventListener('click', () => { if (!grab()) return; FLDIRTY = true; if (ROWS.length < FL_MAX) ROWS.push({ vesselCode: '', documentClass: 'registration', expiry: '', leadDays: 30, enabled: true }); draw(); });
+    box.querySelectorAll('[data-fd]').forEach(b => b.addEventListener('click', () => { if (!grab()) return; FLDIRTY = true; ROWS.splice(Number(b.dataset.fd), 1); draw(); }));
     $('#flsave').addEventListener('click', async e => { const b = e.currentTarget; if (!grab()) return; const m = $('#flm');
       if (ROWS.length > FL_MAX || !ROWS.every(flValid)) { draw(); note(m,'err',t('flBad')); return; }
       if (flStatus(ROWS).some(x => x.s === 'dup')) { draw(); note(m,'err',t('flDup')); return; }
@@ -790,8 +809,8 @@ async function wireFleet() {
         if (!live()) return stop(); await load(); if (live()) note($('#flm'),'ok',t('remSaved')); }
       catch (x) { if (!live() || (x && (x.code === 'osc/session' || x.code === 'osc/corrupt'))) return stop(); if (x && x.code === 'osc/conflict') { await load(); note($('#flm'),'err',t('flConflict')); } else { b.disabled = false; note(m,'err',errText(x)); } } }); };
   const load = async () => { if (!live()) return stop(); try { const s = await getDocFromServer(ref); if (!live()) return stop(); if (!s.metadata || s.metadata.fromCache !== false || s.metadata.hasPendingWrites !== false) throw new Error('stale');
-      if (!s.exists()) { REV = null; ROWS = []; } else { const v = s.data(); if (v.schemaVersion !== 1 || !Array.isArray(v.rows) || v.rows.length > FL_MAX) throw new Error('corrupt');
-        const rv = v.updatedAt && typeof v.updatedAt.toMillis === 'function' ? v.updatedAt.toMillis() : NaN; if (!Number.isSafeInteger(rv) || rv <= 0) throw new Error('norev'); REV = rv; ROWS = v.rows.map(x => (x && typeof x === 'object') ? { ...x } : {}); }
+      if (!s.exists()) { REV = null; ROWS = []; FLDIRTY = false; } else { const v = s.data(); if (v.schemaVersion !== 1 || !Array.isArray(v.rows) || v.rows.length > FL_MAX) throw new Error('corrupt');
+        const rv = v.updatedAt && typeof v.updatedAt.toMillis === 'function' ? v.updatedAt.toMillis() : NaN; if (!Number.isSafeInteger(rv) || rv <= 0) throw new Error('norev'); REV = rv; FLDIRTY = false; ROWS = v.rows.map(x => (x && typeof x === 'object') ? { ...x } : {}); }
       draw(); } catch (x) { stop(); } };
   await load();
 }
