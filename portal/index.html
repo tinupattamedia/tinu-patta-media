@@ -440,7 +440,7 @@ function buildBlackSwan({services,internal,invoices,journals,credits,complete=fa
   if(period!==null&&(!validPeriod(period)||!asOf||period>asOf.slice(0,7)||coverage!=='all-history-as-of'))return {status:'incomplete-period',metrics:null};
   const validMoney=n=>Number.isSafeInteger(n)&&n>=0;
   const index=rows=>{const m=new Map(),dup=new Set();for(const r of rows){if(!r||typeof r.id!=='string'||!r.id)continue;if(m.has(r.id))dup.add(r.id);else m.set(r.id,r);}for(const k of dup)m.delete(k);return {m,dup:dup.size};};
-  if(!complete||![services,internal,invoices,journals,credits].every(Array.isArray))return {status:'incomplete',metrics:null};
+  if(complete!==true||![services,internal,invoices,journals,credits].every(Array.isArray))return {status:'incomplete',metrics:null};
   const sv=index(services),si=index(internal),iv=index(invoices),jr=index(journals),bc=index(credits);
   const refs=new Map(),links=new Map(),paid=new Map();
   const out={requestCount:sv.m.size,open:0,completed:0,cancelled:0,unknownStatus:0,quotesSent:0,quotesAccepted:0,quotesRejected:0,uniqueInvoiceLinks:0,ambiguousInvoiceLinks:0,duplicateBusinessRefs:0,verifiedCashRp:0,verifiedCashCount:0,unverifiedPaidCount:0,verifiedServiceCashRp:0,serviceCashCount:0,knownCostContributionRp:0,knownCostCount:0,missingCostCount:0,orphanInternalCount:0,duplicateRecordIds:sv.dup+si.dup+iv.dup+jr.dup+bc.dup};
@@ -456,6 +456,62 @@ function buildBlackSwan({services,internal,invoices,journals,credits,complete=fa
   for(const id of si.m.keys())if(!sv.m.has(id))out.orphanInternalCount++;
   if(![out.verifiedCashRp,out.verifiedServiceCashRp,out.knownCostContributionRp].every(Number.isSafeInteger))return {status:'unsafe-total',metrics:null};
   return {status:'complete-snapshot',asOf,period,coverage,metricScope:{serviceStages:'current-snapshot',cash:period===null?'unreversed-verified-cash-in-snapshot':'unreversed-verified-cash-by-credit-month',costContribution:'only-completed-unique-verified-service-cash-with-known-cost'},metrics:out};
+}
+
+// OSC P9: operational funnel snapshot, pure aggregate, no persistence/network/PII output.
+// Input: existing svcRequests canonical server snapshot; complete must be explicit, capHit false.
+function operationalFunnel({services,complete=false,capHit=true,asOf}={}){
+  const validDate=d=>{if(typeof d!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d))return false;const t=Date.parse(d+'T00:00:00Z');return Number.isFinite(t)&&new Date(t).toISOString().slice(0,10)===d;};
+  if(complete!==true||capHit!==false||!Array.isArray(services))return {status:'incomplete',metrics:null};
+  if(!validDate(asOf))return {status:'invalid-as-of',metrics:null};
+  const idCount=new Map(),refCount=new Map();
+  const key=(v)=>typeof v==='string'&&v.trim()!==''&&v===v.trim();
+  for(const r of services){if(!r||typeof r!=='object')continue;if(key(r.id))idCount.set(r.id,(idCount.get(r.id)||0)+1);if(key(r.ref))refCount.set(r.ref,(refCount.get(r.ref)||0)+1);}
+  const m={sourceRows:services.length,excludedRows:0,duplicateIdRows:0,duplicateRefRows:0,unknownRows:0,eligibleRows:0,needsQuote:0,quoteAwaitingDecision:0,quoteRejected:0,acceptedAwaitingMandate:0,acceptedReady:0,inExecution:0,completed:0,cancelled:0,reviewRequired:0,openOverdue:0,openDue7:0,openDue14:0,openDue30:0,openBeyond30:0,openDateUnknown:0,distinctCompletedCustomers:0,repeatCompletedCustomers:0,completionRepeatShare:null};
+  const customers=new Map(), roles=new Set(['crew','principal']), statuses=new Set(['baru','diproses','dokumen','selesai','batal']), quotes=new Set(['none','sent','accepted','rejected']);
+  for(const r of services){
+    if(!r||typeof r!=='object'||!key(r.id)||!key(r.ref)){m.excludedRows++;m.unknownRows++;continue;}
+    if(idCount.get(r.id)>1||refCount.get(r.ref)>1){m.excludedRows++;if(idCount.get(r.id)>1)m.duplicateIdRows++;if(refCount.get(r.ref)>1)m.duplicateRefRows++;continue;}
+    if(!roles.has(r.ownerRole)||!key(r.ownerUid)||!statuses.has(r.status)||!quotes.has(r.quoteStatus)){m.excludedRows++;m.unknownRows++;continue;}
+    m.eligibleRows++;
+    const mandate=r.mandate==='received'&&key(r.mandateRef)&&r.mandateRef.length>=3;
+    const accepted=r.quoteStatus==='accepted'&&key(r.quoteRef);
+    if(r.status==='batal'){m.cancelled++;continue;}
+    if(r.status==='selesai'){if(!accepted||!mandate){m.reviewRequired++;continue;}m.completed++;const k=JSON.stringify([r.ownerRole,r.ownerUid]);customers.set(k,(customers.get(k)||0)+1);continue;}
+    if(['diproses','dokumen'].includes(r.status)){if(accepted&&mandate)m.inExecution++;else m.reviewRequired++;}
+    else if(r.quoteStatus==='none')m.needsQuote++;
+    else if(r.quoteStatus==='sent'&&key(r.quoteRef))m.quoteAwaitingDecision++;
+    else if(r.quoteStatus==='rejected'&&key(r.quoteRef))m.quoteRejected++;
+    else if(accepted){if(mandate)m.acceptedReady++;else m.acceptedAwaitingMandate++;}
+    else m.reviewRequired++;
+    if(!validDate(r.date)){m.openDateUnknown++;continue;}
+    const delta=(Date.parse(r.date+'T00:00:00Z')-Date.parse(asOf+'T00:00:00Z'))/86400000;
+    if(delta<0)m.openOverdue++;else if(delta<=7)m.openDue7++;else if(delta<=14)m.openDue14++;else if(delta<=30)m.openDue30++;else m.openBeyond30++;
+  }
+  m.distinctCompletedCustomers=customers.size;m.repeatCompletedCustomers=[...customers.values()].filter(n=>n>=2).length;
+  m.completionRepeatShare=customers.size?m.repeatCompletedCustomers/customers.size:null;
+  return {status:'complete-snapshot',asOf,scope:{stages:'current-snapshot-not-historical-conversion',deadline:'request-target-date-not-SLA',repeat:'completed-request-customer-not-paying-customer',cash:'not-calculated',quoteTurnaround:'unknown-no-canonical-quote-event-time'},metrics:m};
+}
+
+// OPS-FUNNEL-01: admin snapshot display only; no new query, write or customer-level output.
+function opsFunnelHtml(res,lang){
+  const en=lang==='en';
+  const names={
+    sourceRows:['Baris sumber','Source rows'],excludedRows:['Dikecualikan (total)','Excluded (total)'],duplicateIdRows:['ID duplikat (baris)','Duplicate ID (rows)'],duplicateRefRows:['Referensi duplikat (baris)','Duplicate reference (rows)'],unknownRows:['Data tidak dikenal (baris)','Unknown data (rows)'],eligibleRows:['Baris layak dihitung','Eligible rows'],
+    needsQuote:['Perlu penawaran','Needs quote'],quoteAwaitingDecision:['Menunggu keputusan penawaran','Awaiting quote decision'],quoteRejected:['Penawaran ditolak','Quote rejected'],acceptedAwaitingMandate:['Diterima, menunggu mandat','Accepted, awaiting mandate'],acceptedReady:['Diterima, mandat tersedia','Accepted, mandate available'],inExecution:['Dalam pelaksanaan','In execution'],completed:['Selesai (penawaran dan mandat tercatat)','Completed (quote and mandate recorded)'],cancelled:['Dibatalkan','Cancelled'],reviewRequired:['Perlu tinjauan','Needs review'],
+    openOverdue:['Lewat tanggal target','Past target date'],openDue7:['Target 0–7 hari','Target 0–7 days'],openDue14:['Target 8–14 hari','Target 8–14 days'],openDue30:['Target 15–30 hari','Target 15–30 days'],openBeyond30:['Target >30 hari','Target >30 days'],openDateUnknown:['Tanggal target tidak diketahui','Unknown target date'],
+    distinctCompletedCustomers:['Pelanggan unik dengan permintaan selesai','Unique customers with completed requests'],repeatCompletedCustomers:['Pelanggan dengan ≥2 permintaan selesai','Customers with ≥2 completed requests'],completionRepeatShare:['Proporsi pelanggan berulang (selesai)','Repeat customer share (completed)']
+  };
+  const h=en?'Operational requests today':'Permohonan operasional saat ini';
+  if(!res.metrics)return '<h4>'+h+'</h4><p class="muted">'+(en?'Snapshot incomplete or unknown.':'Snapshot tidak lengkap atau tidak diketahui.')+'</p>';
+  const m=res.metrics, label=k=>names[k][en?1:0], groups=[
+    [en?'Request stages':'Tahap permohonan',['needsQuote','quoteAwaitingDecision','quoteRejected','acceptedAwaitingMandate','acceptedReady','inExecution','completed','cancelled','reviewRequired']],
+    [en?'Open request target dates':'Tanggal target permohonan terbuka',['openOverdue','openDue7','openDue14','openDue30','openBeyond30','openDateUnknown']],
+    [en?'Completed-request customers':'Pelanggan permintaan selesai',['distinctCompletedCustomers','repeatCompletedCustomers','completionRepeatShare']],
+    [en?'Data quality':'Kualitas data',['sourceRows','eligibleRows','excludedRows','duplicateIdRows','duplicateRefRows','unknownRows']]
+  ];
+  const val=k=>k==='completionRepeatShare'?(m[k]===null?(en?'Unknown':'Tidak diketahui'):(m[k]*100).toLocaleString(en?'en-US':'id-ID',{maximumFractionDigits:1})+'%'):String(m[k]);
+  return '<section id="opsFunnel"><h4>'+h+'</h4><p class="muted">'+(en?'Current snapshot, not historical conversion or cash; target date is not an SLA; completed requests do not establish payment. Quote turnaround unknown without event timestamps.':'Snapshot saat ini, bukan konversi historis atau kas; tanggal target bukan SLA; permintaan selesai bukan bukti pembayaran. Durasi penawaran belum diketahui tanpa waktu kejadian.')+'</p>'+groups.map(([heading,keys])=>'<h4>'+heading+'</h4><div class="scroll"><table><tbody>'+keys.map(k=>'<tr><th scope="row">'+label(k)+'</th><td style="text-align:right;font-variant-numeric:tabular-nums">'+val(k)+'</td></tr>').join('')+'</tbody></table></div>').join('')+'</section>';
 }
 
 /* ---------------- Layanan Administrasi Pelaut & Kapal (svcRequests) ---------------- */
@@ -1132,7 +1188,7 @@ async function renderAdmin() {
       const ix = new Map(internal.map(x => [x.id, x])); let estN = 0, estX = 0, est = 0;
       for (const r of services) { const v = mpReview(r, ix.get(r.id) || {}); if (!v.done) continue; if (v.est === null || !Number.isSafeInteger(est + v.est)) { estX++; continue; } est += v.est; estN++; }
       const scope = t('bswScope').replace('{c}', period ? t('bswScopeP').replace('{p}', period) : t('bswScopeAll'));
-      out.innerHTML = `<p class="muted">${t('bswAsOf')}: ${esc(asOf)} · ${esc(res.status)}</p><p class="msg info" style="font-size:12px" id="bswsc">${esc(scope)}</p><h4 style="margin:8px 0 4px">${esc(t('bswFunnel'))}</h4><div class="scroll"><table><tbody><tr><td><b>${t('bswEst')}</b></td><td style="text-align:right">${estN ? rp(est) : esc(t('unknownV'))}</td></tr><tr><td>${t('bswEstN')}</td><td style="text-align:right">${estN} / ${estX}</td></tr>${Object.keys(m).map(k => `<tr><td>${esc(t('bm_'+k))}</td><td style="text-align:right;font-variant-numeric:tabular-nums">${/Rp$/.test(k) ? rp(m[k]) : esc(String(m[k]))}</td></tr>`).join('')}</tbody></table></div><p class="muted" style="font-size:12px;margin-top:8px">${t('bswCash')}</p>`; };
+      out.innerHTML = `<p class="muted">${t('bswAsOf')}: ${esc(asOf)} · ${esc(res.status)}</p><p class="msg info" style="font-size:12px" id="bswsc">${esc(scope)}</p><h4 style="margin:8px 0 4px">${esc(t('bswFunnel'))}</h4><div class="scroll"><table><tbody><tr><td><b>${t('bswEst')}</b></td><td style="text-align:right">${estN ? rp(est) : esc(t('unknownV'))}</td></tr><tr><td>${t('bswEstN')}</td><td style="text-align:right">${estN} / ${estX}</td></tr>${Object.keys(m).map(k => `<tr><td>${esc(t('bm_'+k))}</td><td style="text-align:right;font-variant-numeric:tabular-nums">${/Rp$/.test(k) ? rp(m[k]) : esc(String(m[k]))}</td></tr>`).join('')}</tbody></table></div><p class="muted" style="font-size:12px;margin-top:8px">${t('bswCash')}</p>` + opsFunnelHtml(operationalFunnel({services, complete, capHit, asOf}), LANG); };
     periodInput.max = wita().slice(0,7); periodInput.addEventListener('change', bswDraw);
     run.addEventListener('click', async e => { const b = e.currentTarget; if (!current()) { discard(); return; } if (b.disabled) return;
       // Batas baca: maks 250 dokumen per koleksi (5 koleksi) per hitung, dan sekali per 5 menit per sesi. Tanpa penyimpanan sesi -> tidak menghitung.
