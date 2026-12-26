@@ -132,6 +132,7 @@ dialog#installHelp{max-width:min(460px,92vw);border:0;border-radius:16px;padding
 dialog#installHelp::backdrop{background:rgba(6,18,46,.6)}
 dialog#installHelp p{font-size:16px}
 .embed.tt{min-height:0;flex:none}
+.embed.li{min-height:0;flex:none;height:520px;background:#fff}
 .embed.fbx{min-height:0;flex:none;height:206px;background:#fff}
 .fbcta{padding:14px 16px 18px;display:flex;flex-direction:column;gap:10px;flex:1;justify-content:center}
 .fbcta p{margin:0;color:var(--muted,#9fb0c8);font-size:14px}
@@ -281,6 +282,11 @@ footer.osc-foot{padding-bottom:104px}
         <div class="embed fbx" id="fbembed" data-title="Facebook OSC" data-name="Facebook"></div>
         <div class="fbcta"><p data-i18n="fb_cta_p">Reels dan kabar terbaru OSC dibagikan ulang di Facebook.</p><div class="row"><a class="btn" href="https://www.facebook.com/profile.php?id=61597187513172&amp;sk=reels_tab" target="_blank" rel="noopener" data-i18n="fb_cta_reels">Tonton Reels di Facebook</a><a class="btn ghost" href="https://www.facebook.com/profile.php?id=61597187513172" target="_blank" rel="noopener" data-i18n="fb_cta_page">Buka Halaman</a></div></div>
       </article>
+      <article class="chan">
+        <header><span class="dot" style="background:#0a66c2"></span><strong>LinkedIn</strong><a href="https://www.linkedin.com/company/osc-crew/" target="_blank" rel="noopener" data-i18n="follow">Ikuti</a></header>
+        <div class="embed li" id="liembed" data-src="https://www.linkedin.com/embed/feed/update/urn:li:activity:7542494607780208640" data-title="Postingan LinkedIn terbaru PT. OSHER SAMUDRA CREWING" data-link="https://www.linkedin.com/company/osc-crew/posts/" data-name="LinkedIn"></div>
+        <div class="fbcta"><p data-i18n="li_cta_p">Postingan terbaru Halaman LinkedIn OSC.</p><div class="row"><a class="btn" href="https://www.linkedin.com/company/osc-crew/posts/" target="_blank" rel="noopener" data-i18n="li_cta_posts">Semua postingan LinkedIn</a></div></div>
+      </article>
     </div>
   </div>
 </div></section>
@@ -385,6 +391,8 @@ const EN = {
 "f_nofee": "OSC never charges candidates recruitment fees. Official contact only via @osc-crew.com email and WhatsApp +62 857-5304-6384.",
 "f_loc": "Balikpapan, East Kalimantan, Indonesia",
 "nav_emp": "Employers",
+"li_cta_p": "Latest post from the OSC LinkedIn Page.",
+"li_cta_posts": "All LinkedIn posts",
 "fb_cta_p": "OSC Reels and latest updates are reshared on Facebook.",
 "fb_cta_reels": "Watch Reels on Facebook",
 "fb_cta_page": "Open Page",
@@ -506,6 +514,10 @@ for (const el of document.querySelectorAll('.embed')) {
   }
 }
 
+// MEDIA-LI-01: postingan LinkedIn terbaru dibaca dari /data/linkedin-latest.json (diperbarui saat ada posting baru); gagal = tetap postingan bawaan.
+(async () => { const li = document.getElementById('liembed'); if (!hosted || !li) return;
+  try { const j = await (await fetch('/data/linkedin-latest.json', { cache: 'no-store' })).json(); const u = j && j.urn;
+    if (typeof u === 'string' && /^urn:li:(activity|share|ugcPost):\d{15,22}$/.test(u)) { const src = 'https://www.linkedin.com/embed/feed/update/' + u; const f = li.querySelector('iframe'); if (f && f.getAttribute('src') !== src) f.setAttribute('src', src); } } catch (e) {} })();
 const tte = document.getElementById('ttembed');
 if (hosted) {
   tte.innerHTML = '<blockquote class="tiktok-embed" cite="https://www.tiktok.com/@osc.crewing" data-unique-id="osc.crewing" data-embed-type="creator" style="min-width:288px"><section><a target="_blank" rel="noopener" href="https://www.tiktok.com/@osc.crewing?refer=creator_embed">@osc.crewing</a></section></blockquote>';
