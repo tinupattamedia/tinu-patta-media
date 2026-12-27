@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="index, follow">
-<title>Cari Kerja OSC — Lowongan Pelaut &amp; Tenaga Kerja Maritim | PT Osher Samudra Crewing</title>
-<meta name="description" content="Lowongan pelaut dan tenaga kerja maritim dari PT Osher Samudra Crewing, Balikpapan. Daftar gratis di Portal OSC dan lamar langsung ke OSC — tanpa biaya.">
+<title>OSC Global Jobs — Cari Kerja Pelaut &amp; Lowongan Maritim | OSC</title>
+<meta name="description" content="Cari lowongan pelaut terverifikasi di OSC Global Jobs berdasarkan jabatan, jenis kapal, sektor dan lokasi. Periksa persyaratan dan tanggal tutup; lamar gratis melalui Portal OSC.">
 <link rel="canonical" href="https://osc-crew.com/cari-kerja/">
 <link rel="alternate" hreflang="id" href="https://osc-crew.com/cari-kerja/">
 <link rel="alternate" hreflang="en" href="https://osc-crew.com/en/find-a-job/">
 <link rel="alternate" hreflang="x-default" href="https://osc-crew.com/en/find-a-job/">
 <link rel="icon" href="/favicon.ico">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Cari Kerja OSC — Lowongan Pelaut &amp; Tenaga Kerja Maritim | PT Osher Samudra Crewing">
-<meta property="og:description" content="Lowongan pelaut dan tenaga kerja maritim dari PT Osher Samudra Crewing, Balikpapan. Daftar gratis di Portal OSC dan lamar langsung ke OSC — tanpa biaya.">
+<meta property="og:title" content="OSC Global Jobs — Cari Kerja Pelaut &amp; Lowongan Maritim | OSC">
+<meta property="og:description" content="Cari lowongan pelaut terverifikasi di OSC Global Jobs berdasarkan jabatan, jenis kapal, sektor dan lokasi. Periksa persyaratan dan tanggal tutup; lamar gratis melalui Portal OSC.">
 <meta property="og:url" content="https://osc-crew.com/cari-kerja/">
 <meta property="og:locale" content="id_ID">
 <meta property="og:image" content="https://osc-crew.com/img/logo-osc-600.png">
@@ -126,12 +126,13 @@ nav ul a:focus-visible,.card:focus-visible{outline:3px solid var(--royal);outlin
 <div><label class="sr" for="lokasi">Lokasi atau negara</label><input id="lokasi" name="lokasi" type="search" placeholder="Lokasi atau negara" title="mis. Balikpapan, Singapura" autocomplete="off" maxlength="80" aria-describedby="cari-note"></div>
 <div><label class="sr" for="jenis">Semua jenis</label><select id="jenis" name="jenis"><option value="">Semua jenis</option><option value="laut">Kapal / laut</option><option value="darat">Darat</option></select></div>
 <div><label class="sr" for="sektor">Semua sektor</label><select id="sektor" name="sektor"><option value="">Semua sektor</option><option value="tanker">Tanker</option><option value="tugboat">Tugboat &amp; tongkang</option><option value="kargo">Kargo &amp; curah</option><option value="offshore">Offshore</option><option value="darat">Darat / kantor</option></select></div><button type="submit">Cari lowongan</button></form>
-<p class="fnote" id="cari-note">Masukkan hanya jabatan, kata kunci atau lokasi — bukan data pribadi.</p>
+<p class="fnote" id="cari-note">Gabungkan jabatan dan sektor, misalnya Masinis II tanker. Masukkan hanya jabatan, kata kunci atau lokasi — bukan data pribadi.</p>
 <div class="chips"><span>Telusuri jabatan dan sektor:</span><a href="/cari-kerja/?q=Mualim">Mualim</a><a href="/cari-kerja/?q=Masinis">Masinis</a><a href="/cari-kerja/?q=ABK">ABK / Rating</a><a href="/cari-kerja/?q=Juru+masak">Juru masak</a><a href="/cari-kerja/?q=Tug">Tug &amp; Barge</a><a href="/cari-kerja/?q=Tanker">Tanker</a><a href="/cari-kerja/?jenis=darat">Darat</a></div></div>
 </div></header>
 <main>
 <section class="band" id="lowongan"><div class="wrap">
-<h2>Lowongan aktif (<span id="jumlah">3</span>)</h2>
+<h2>Hasil lowongan aktif (<span id="jumlah" aria-live="polite" aria-atomic="true">3</span>)</h2>
+<p><a href="/cari-kerja/">Hapus penyaringan</a></p>
 <noscript><p class="note">Penyaringan memerlukan JavaScript. Daftar di bawah menampilkan seluruh lowongan yang tersedia pada halaman; periksa lokasi dan tanggal penutupan pada detail.</p></noscript><!--EMPLOYER-CTA-HUB-01-->
 <div class="jobs">
 <article class="job" data-sector="tanker" data-until="2027-01-09" data-kind="laut" data-loc="Indonesia" data-occ="chief-engineer" data-alias="Chief Engineer; KKM; Kepala Kamar Mesin"><span class="tag">Kapal / laut</span><span class="tag">Tanker (MT)</span>
@@ -178,7 +179,12 @@ nav ul a:focus-visible,.card:focus-visible{outline:3px solid var(--royal);outlin
 function mark(){var t=today();document.querySelectorAll('[data-until]').forEach(function(el){if(el.getAttribute('data-until')<t){el.classList.add('closed');el.setAttribute('hidden','');}});}
 mark();var f=document.getElementById('cari'),has=!!f,run=function(){};
 if(f&&has){var q=f.querySelector('#q'),k=f.querySelector('#jenis'),l=f.querySelector('#lokasi');var z=f.querySelector('#sektor');function cs(v){return ['tanker','tugboat','kargo','offshore','darat'].indexOf(v)>-1?v:'';}function cl(v){return String(v||'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,80);}function cj(v){return v==='laut'||v==='darat'?v:'';}try{var u=new URLSearchParams(location.search);q.value=cl(u.get('q'));l.value=cl(u.get('lokasi'));k.value=cj(u.get('jenis'));z.value=cs(u.get('sektor'));}catch(e){}
-run=function(){mark();var nz=function(v){v=String(v||'');try{v=v.normalize('NFKC');}catch(x){}return v.toLowerCase().replace(/\s+/g,' ').trim();},s=nz(q.value),n=0;document.querySelectorAll('.job').forEach(function(c){var ok=!c.classList.contains('closed')&&(!s||nz(c.textContent+' '+(c.getAttribute('data-alias')||'')).indexOf(s)>-1)&&(!k.value||c.getAttribute('data-kind')===k.value)&&(!z.value||c.getAttribute('data-sector')===z.value)&&(!l.value||(c.getAttribute('data-loc')||'').toLowerCase().indexOf(l.value.toLowerCase())>-1);c.hidden=!ok;if(ok)n++;});var o=document.getElementById('jumlah');if(o)o.textContent=n;var e=document.getElementById('kosong');if(e){var fl=!!(s||k.value||l.value||z.value);e.hidden=n>0;var h=document.getElementById('kosong-judul');if(h)h.textContent=fl?'Belum ada lowongan OSC terverifikasi untuk pilihan ini.':'Belum ada lowongan OSC aktif saat ini.';}};
+/* OSC-JOBS-SEARCH-UX-01: factual bilingual token matching. */
+function words(v){v=cl(v);try{v=v.normalize('NFKD');}catch(x){}return v.toLowerCase().replace(/\p{M}/gu,'').match(/[\p{L}\p{N}]+/gu)||[];}
+function hayWords(v){v=String(v||'');try{v=v.normalize('NFKD');}catch(x){}return v.toLowerCase().replace(/\p{M}/gu,'').match(/[\p{L}\p{N}]+/gu)||[];}
+function matches(v,hay){var ts=words(v),hs=hayWords(hay);if(!cl(v))return true;if(!ts.length)return false;return ts.every(function(t){return hs.some(function(h){return h===t||(t.length>=3&&h.indexOf(t)===0);});});}
+function jobTerms(c){var h=c.querySelector('h3'),tags=Array.from(c.querySelectorAll('.tag')).map(function(t){return t.textContent;});return [h?h.textContent:'',c.getAttribute('data-alias')||'',c.getAttribute('data-occ')||'',c.getAttribute('data-sector')||''].concat(tags).join(' ');}
+run=function(){mark();var s=cl(q.value),loc=cl(l.value),n=0;document.querySelectorAll('.job').forEach(function(c){var ok=!c.classList.contains('closed')&&matches(s,jobTerms(c))&&(!k.value||c.getAttribute('data-kind')===k.value)&&(!z.value||c.getAttribute('data-sector')===z.value)&&matches(loc,c.getAttribute('data-loc')||'');c.hidden=!ok;if(ok)n++;});var o=document.getElementById('jumlah');if(o)o.textContent=n;var e=document.getElementById('kosong');if(e){var fl=!!(s||k.value||loc||z.value);e.hidden=n>0;var h=document.getElementById('kosong-judul');if(h)h.textContent=fl?'Belum ada lowongan OSC terverifikasi untuk pilihan ini.':'Belum ada lowongan OSC aktif saat ini.';}};
 f.addEventListener('input',run);f.addEventListener('submit',function(ev){ev.preventDefault();run();});run();}
 var re=function(){if(f&&has)run();else mark();};setInterval(re,60000);document.addEventListener('visibilitychange',function(){if(!document.hidden)re();});window.addEventListener('pageshow',re);
 document.addEventListener('click',function(ev){var a=ev.target.closest&&ev.target.closest('.job a');if(!a)return;var c=a.closest('.job');if(c&&c.getAttribute('data-until')<today()){ev.preventDefault();re();}},true);})();
