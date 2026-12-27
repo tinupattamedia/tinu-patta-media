@@ -107,7 +107,7 @@ nav ul a:focus-visible,.card:focus-visible{outline:3px solid var(--royal);outlin
 @media(max-width:900px){.jobs,.cols,.search{grid-template-columns:minmax(0,1fr)}}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 </style>
-</head>
+<style><!--OWNED-01-->.finder form{grid-template-columns:minmax(0,2fr) minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) auto}@media(max-width:900px){.finder form{grid-template-columns:minmax(0,1fr)}}</style></head>
 <body>
 <nav aria-label="Menu utama"><div class="wrap">
   <a class="brand" href="/"><img src="/img/mark.png" alt="Logo OSC" width="80" height="46"><span>OSHER<small>SAMUDRA CREWING</small></span></a>
@@ -124,7 +124,7 @@ nav ul a:focus-visible,.card:focus-visible{outline:3px solid var(--royal);outlin
 <div><label class="sr" for="q">Jabatan atau kata kunci</label><input id="q" name="q" type="search" placeholder="Jabatan atau kata kunci" title="mis. Mualim II, Oiler, Juru Masak" autocomplete="off" maxlength="80" aria-describedby="cari-note"></div>
 <div><label class="sr" for="lokasi">Lokasi atau negara</label><input id="lokasi" name="lokasi" type="search" placeholder="Lokasi atau negara" title="mis. Balikpapan, Singapura" autocomplete="off" maxlength="80" aria-describedby="cari-note"></div>
 <div><label class="sr" for="jenis">Semua jenis</label><select id="jenis" name="jenis"><option value="">Semua jenis</option><option value="laut">Kapal / laut</option><option value="darat">Darat</option></select></div>
-<button type="submit">Cari lowongan</button></form>
+<div><label class="sr" for="sektor">Semua sektor</label><select id="sektor" name="sektor"><option value="">Semua sektor</option><option value="tanker">Tanker</option><option value="tugboat">Tugboat &amp; tongkang</option><option value="kargo">Kargo &amp; curah</option><option value="offshore">Offshore</option><option value="darat">Darat / kantor</option></select></div><button type="submit">Cari lowongan</button></form>
 <p class="fnote" id="cari-note">Masukkan hanya jabatan, kata kunci atau lokasi — bukan data pribadi.</p>
 <div class="chips"><span>Pencarian populer:</span><a href="/cari-kerja/?q=Mualim">Mualim</a><a href="/cari-kerja/?q=Masinis">Masinis</a><a href="/cari-kerja/?q=ABK">ABK / Rating</a><a href="/cari-kerja/?q=Juru+masak">Juru masak</a><a href="/cari-kerja/?q=Tug">Tug &amp; Barge</a><a href="/cari-kerja/?q=Tanker">Tanker</a><a href="/cari-kerja/?jenis=darat">Darat</a></div></div>
 </div></header>
@@ -132,20 +132,30 @@ nav ul a:focus-visible,.card:focus-visible{outline:3px solid var(--royal);outlin
 <section class="band" id="lowongan"><div class="wrap">
 <h2>Lowongan aktif (<span id="jumlah">3</span>)</h2>
 <div class="jobs">
-<article class="job" data-until="2027-01-09" data-kind="laut" data-loc="Indonesia"><span class="tag">Kapal / laut</span><span class="tag">Tanker (MT)</span>
+<article class="job" data-sector="tanker" data-until="2027-01-09" data-kind="laut" data-loc="Indonesia"><span class="tag">Kapal / laut</span><span class="tag">Tanker (MT)</span>
 <h3><a href="/cari-kerja/chief-engineer-oil-tanker-osc-2612-01/">Chief Engineer (KKM) — Kapal Tanker</a></h3>
 <dl><dt>Lokasi</dt><dd>Indonesia</dd><dt>Kontrak</dt><dd>Kontrak laut; durasi, gaji dan jadwal naik kapal dijelaskan saat seleksi</dd><dt>Lamar sebelum</dt><dd>9 Jan 2027</dd></dl>
 <a class="btn" href="/cari-kerja/chief-engineer-oil-tanker-osc-2612-01/">Lihat detail & lamar<span class="sr"> — Chief Engineer (KKM) — Kapal Tanker</span></a>
-</article><article class="job" data-until="2027-01-09" data-kind="laut" data-loc="Indonesia"><span class="tag">Kapal / laut</span><span class="tag">Tanker (MT)</span>
+</article><article class="job" data-sector="tanker" data-until="2027-01-09" data-kind="laut" data-loc="Indonesia"><span class="tag">Kapal / laut</span><span class="tag">Tanker (MT)</span>
 <h3><a href="/cari-kerja/second-engineer-oil-tanker-osc-2612-02/">2nd Engineer (Masinis II) — Kapal Tanker</a></h3>
 <dl><dt>Lokasi</dt><dd>Indonesia</dd><dt>Kontrak</dt><dd>Kontrak laut; durasi, gaji dan jadwal naik kapal dijelaskan saat seleksi</dd><dt>Lamar sebelum</dt><dd>9 Jan 2027</dd></dl>
 <a class="btn" href="/cari-kerja/second-engineer-oil-tanker-osc-2612-02/">Lihat detail & lamar<span class="sr"> — 2nd Engineer (Masinis II) — Kapal Tanker</span></a>
-</article><article class="job" data-until="2027-01-09" data-kind="laut" data-loc="Indonesia"><span class="tag">Kapal / laut</span><span class="tag">Tugboat</span>
+</article><article class="job" data-sector="tugboat" data-until="2027-01-09" data-kind="laut" data-loc="Indonesia"><span class="tag">Kapal / laut</span><span class="tag">Tugboat</span>
 <h3><a href="/cari-kerja/second-engineer-tugboat-osc-2612-03/">Masinis II — Kapal Tugboat</a></h3>
 <dl><dt>Lokasi</dt><dd>Indonesia</dd><dt>Kontrak</dt><dd>Kontrak laut; durasi, gaji dan jadwal naik kapal dijelaskan saat seleksi</dd><dt>Lamar sebelum</dt><dd>9 Jan 2027</dd></dl>
 <a class="btn" href="/cari-kerja/second-engineer-tugboat-osc-2612-03/">Lihat detail & lamar<span class="sr"> — Masinis II — Kapal Tugboat</span></a>
 </article>
 </div>
+<div class="empty" id="kosong" role="status" aria-live="polite" hidden><h3 id="kosong-judul" style="margin-top:0">Belum ada lowongan OSC terverifikasi untuk pilihan ini.</h3><p>OSC hanya menampilkan lowongan yang dikelola langsung oleh OSC. Coba ubah kata kunci, lokasi atau sektor.</p><p><a class="btn" href="/cari-kerja/">Lihat semua lowongan OSC</a></p><p><a href="/portal/?lang=id">Siapkan profil di Portal OSC</a> · <a href="/jalur-pelaut/">Jalur Pelaut</a> · <a href="/sertifikasi-pelaut/">Sertifikasi</a></p></div>
+</div></section>
+<section class="band alt" id="panduan-sektor"><div class="wrap">
+  <div class="rule"></div><h2>Panduan karier OSC per sektor</h2>
+  <p>Ringkasan persiapan dari tim OSC agar lamaran Anda siap saat lowongan yang sesuai dibuka.</p>
+  <div class="cols" style="margin-top:16px">
+  <div class="box"><h3>Kapal tanker</h3><p>Selain sertifikat dasar, posisi di kapal tanker umumnya memerlukan sertifikat keterampilan khusus kapal tanker sesuai jenis muatannya. Pastikan masa berlaku sertifikat dan buku pelaut masih panjang sebelum melamar.</p><p><a href="/cari-kerja/?sektor=tanker">Lowongan tanker OSC</a> · <a href="/sertifikasi-pelaut/">Sertifikasi</a></p></div>
+  <div class="box"><h3>Tugboat &amp; tongkang</h3><p>Kapal tunda bekerja dengan jumlah awak kecil, sehingga setiap awak diharapkan siap jaga dan perawatan. Tuliskan jenis mesin, daerah pelayaran dan lama layar Anda dengan jelas di CV.</p><p><a href="/cari-kerja/?sektor=tugboat">Lowongan tugboat OSC</a> · <a href="/jalur-pelaut/">Jalur Pelaut</a></p></div>
+  <div class="box"><h3>Darat / kantor</h3><p>Untuk posisi darat, lengkapi profil kandidat dengan riwayat kerja, keahlian dan dokumen pendukung agar tim OSC dapat menilai kecocokan Anda.</p><p><a href="/cari-kerja/?sektor=darat">Lowongan darat OSC</a> · <a href="/shore-based/kandidat/">Kandidat darat</a></p></div>
+  </div>
 </div></section>
 <section class="band alt"><div class="wrap">
   <div class="rule"></div><h2 id="cara">Cara melamar di OSC</h2>
@@ -165,8 +175,8 @@ nav ul a:focus-visible,.card:focus-visible{outline:3px solid var(--royal);outlin
 (function(){function today(){return new Date(Date.now()+8*3600e3).toISOString().slice(0,10);}
 function mark(){var t=today();document.querySelectorAll('[data-until]').forEach(function(el){if(el.getAttribute('data-until')<t){el.classList.add('closed');el.setAttribute('hidden','');}});}
 mark();var f=document.getElementById('cari'),has=!!document.querySelector('.job'),run=function(){};
-if(f&&has){var q=f.querySelector('#q'),k=f.querySelector('#jenis'),l=f.querySelector('#lokasi');function cl(v){return String(v||'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,80);}function cj(v){return v==='laut'||v==='darat'?v:'';}try{var u=new URLSearchParams(location.search);q.value=cl(u.get('q'));l.value=cl(u.get('lokasi'));k.value=cj(u.get('jenis'));}catch(e){}
-run=function(){mark();var s=(q.value||'').toLowerCase(),n=0;document.querySelectorAll('.job').forEach(function(c){var ok=!c.classList.contains('closed')&&(!s||c.textContent.toLowerCase().indexOf(s)>-1)&&(!k.value||c.getAttribute('data-kind')===k.value)&&(!l.value||(c.getAttribute('data-loc')||'').toLowerCase().indexOf(l.value.toLowerCase())>-1);c.hidden=!ok;if(ok)n++;});var o=document.getElementById('jumlah');if(o)o.textContent=n;};
+if(f&&has){var q=f.querySelector('#q'),k=f.querySelector('#jenis'),l=f.querySelector('#lokasi');var z=f.querySelector('#sektor');function cs(v){return ['tanker','tugboat','kargo','offshore','darat'].indexOf(v)>-1?v:'';}function cl(v){return String(v||'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,80);}function cj(v){return v==='laut'||v==='darat'?v:'';}try{var u=new URLSearchParams(location.search);q.value=cl(u.get('q'));l.value=cl(u.get('lokasi'));k.value=cj(u.get('jenis'));z.value=cs(u.get('sektor'));}catch(e){}
+run=function(){mark();var s=(q.value||'').toLowerCase(),n=0;document.querySelectorAll('.job').forEach(function(c){var ok=!c.classList.contains('closed')&&(!s||c.textContent.toLowerCase().indexOf(s)>-1)&&(!k.value||c.getAttribute('data-kind')===k.value)&&(!z.value||c.getAttribute('data-sector')===z.value)&&(!l.value||(c.getAttribute('data-loc')||'').toLowerCase().indexOf(l.value.toLowerCase())>-1);c.hidden=!ok;if(ok)n++;});var o=document.getElementById('jumlah');if(o)o.textContent=n;var e=document.getElementById('kosong');if(e){var fl=!!(s||k.value||l.value||z.value);e.hidden=n>0;var h=document.getElementById('kosong-judul');if(h)h.textContent=fl?'Belum ada lowongan OSC terverifikasi untuk pilihan ini.':'Belum ada lowongan OSC aktif saat ini.';}};
 f.addEventListener('input',run);f.addEventListener('submit',function(ev){ev.preventDefault();run();});run();}
 var re=function(){if(f&&has)run();else mark();};setInterval(re,60000);document.addEventListener('visibilitychange',function(){if(!document.hidden)re();});window.addEventListener('pageshow',re);
 document.addEventListener('click',function(ev){var a=ev.target.closest&&ev.target.closest('.job a');if(!a)return;var c=a.closest('.job');if(c&&c.getAttribute('data-until')<today()){ev.preventDefault();re();}},true);})();

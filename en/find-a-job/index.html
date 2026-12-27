@@ -107,7 +107,7 @@ nav ul a:focus-visible,.card:focus-visible{outline:3px solid var(--royal);outlin
 @media(max-width:900px){.jobs,.cols,.search{grid-template-columns:minmax(0,1fr)}}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 </style>
-</head>
+<style><!--OWNED-01-->.finder form{grid-template-columns:minmax(0,2fr) minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) auto}@media(max-width:900px){.finder form{grid-template-columns:minmax(0,1fr)}}</style></head>
 <body>
 <nav aria-label="Main menu"><div class="wrap">
   <a class="brand" href="/"><img src="/img/mark.png" alt="OSC logo" width="80" height="46"><span>OSHER<small>SAMUDRA CREWING</small></span></a>
@@ -124,7 +124,7 @@ nav ul a:focus-visible,.card:focus-visible{outline:3px solid var(--royal);outlin
 <div><label class="sr" for="q">Job title or keyword</label><input id="q" name="q" type="search" placeholder="Job title or keyword" title="e.g. Second Officer, Oiler, Cook" autocomplete="off" maxlength="80" aria-describedby="cari-note"></div>
 <div><label class="sr" for="lokasi">Location or country</label><input id="lokasi" name="lokasi" type="search" placeholder="Location or country" title="e.g. Balikpapan, Singapore" autocomplete="off" maxlength="80" aria-describedby="cari-note"></div>
 <div><label class="sr" for="jenis">All types</label><select id="jenis" name="jenis"><option value="">All types</option><option value="laut">Sea / vessel</option><option value="darat">Onshore</option></select></div>
-<button type="submit">Search jobs</button></form>
+<div><label class="sr" for="sektor">All sectors</label><select id="sektor" name="sektor"><option value="">All sectors</option><option value="tanker">Tanker</option><option value="tugboat">Tugboat &amp; barge</option><option value="kargo">Cargo &amp; bulk</option><option value="offshore">Offshore</option><option value="darat">Shore / office</option></select></div><button type="submit">Search jobs</button></form>
 <p class="fnote" id="cari-note">Enter only a job title, keyword or location — not personal information.</p>
 <div class="chips"><span>Popular searches:</span><a href="/en/find-a-job/?q=Officer">Deck officer</a><a href="/en/find-a-job/?q=Engineer">Engineer</a><a href="/en/find-a-job/?q=AB">Rating / AB</a><a href="/en/find-a-job/?q=Cook">Cook</a><a href="/en/find-a-job/?q=Tug">Tug &amp; Barge</a><a href="/en/find-a-job/?q=Tanker">Tanker</a><a href="/en/find-a-job/?jenis=darat">Onshore</a></div></div>
 </div></header>
@@ -132,20 +132,30 @@ nav ul a:focus-visible,.card:focus-visible{outline:3px solid var(--royal);outlin
 <section class="band" id="lowongan"><div class="wrap">
 <h2>Open jobs (<span id="jumlah">3</span>)</h2>
 <div class="jobs">
-<article class="job" data-until="2027-01-09" data-kind="laut" data-loc="Indonesia"><span class="tag">Sea / vessel</span><span class="tag">Tanker (MT)</span>
+<article class="job" data-sector="tanker" data-until="2027-01-09" data-kind="laut" data-loc="Indonesia"><span class="tag">Sea / vessel</span><span class="tag">Tanker (MT)</span>
 <h3><a href="/en/find-a-job/chief-engineer-oil-tanker-osc-2612-01/">Chief Engineer — Oil Tanker</a></h3>
 <dl><dt>Location</dt><dd>Indonesia</dd><dt>Contract</dt><dd>Sea contract; duration, wages and joining date explained during selection</dd><dt>Apply by</dt><dd>9 Jan 2027</dd></dl>
 <a class="btn" href="/en/find-a-job/chief-engineer-oil-tanker-osc-2612-01/">View details & apply<span class="sr"> — Chief Engineer — Oil Tanker</span></a>
-</article><article class="job" data-until="2027-01-09" data-kind="laut" data-loc="Indonesia"><span class="tag">Sea / vessel</span><span class="tag">Tanker (MT)</span>
+</article><article class="job" data-sector="tanker" data-until="2027-01-09" data-kind="laut" data-loc="Indonesia"><span class="tag">Sea / vessel</span><span class="tag">Tanker (MT)</span>
 <h3><a href="/en/find-a-job/second-engineer-oil-tanker-osc-2612-02/">Second Engineer — Oil Tanker</a></h3>
 <dl><dt>Location</dt><dd>Indonesia</dd><dt>Contract</dt><dd>Sea contract; duration, wages and joining date explained during selection</dd><dt>Apply by</dt><dd>9 Jan 2027</dd></dl>
 <a class="btn" href="/en/find-a-job/second-engineer-oil-tanker-osc-2612-02/">View details & apply<span class="sr"> — Second Engineer — Oil Tanker</span></a>
-</article><article class="job" data-until="2027-01-09" data-kind="laut" data-loc="Indonesia"><span class="tag">Sea / vessel</span><span class="tag">Tugboat</span>
+</article><article class="job" data-sector="tugboat" data-until="2027-01-09" data-kind="laut" data-loc="Indonesia"><span class="tag">Sea / vessel</span><span class="tag">Tugboat</span>
 <h3><a href="/en/find-a-job/second-engineer-tugboat-osc-2612-03/">Second Engineer — Tugboat</a></h3>
 <dl><dt>Location</dt><dd>Indonesia</dd><dt>Contract</dt><dd>Sea contract; duration, wages and joining date explained during selection</dd><dt>Apply by</dt><dd>9 Jan 2027</dd></dl>
 <a class="btn" href="/en/find-a-job/second-engineer-tugboat-osc-2612-03/">View details & apply<span class="sr"> — Second Engineer — Tugboat</span></a>
 </article>
 </div>
+<div class="empty" id="kosong" role="status" aria-live="polite" hidden><h3 id="kosong-judul" style="margin-top:0">No verified OSC jobs for this selection yet.</h3><p>OSC only shows jobs managed directly by OSC. Try changing the keyword, location or sector.</p><p><a class="btn" href="/en/find-a-job/">See all OSC jobs</a></p><p><a href="/portal/?lang=en">Prepare your profile in the OSC Portal</a> · <a href="/en/seafarer-pathway/">Seafarer Pathway</a> · <a href="/en/seafarer-certification/">Certification</a></p></div>
+</div></section>
+<section class="band alt" id="panduan-sektor"><div class="wrap">
+  <div class="rule"></div><h2>OSC career guide by sector</h2>
+  <p>Preparation notes from the OSC team so your application is ready when a matching job opens.</p>
+  <div class="cols" style="margin-top:16px">
+  <div class="box"><h3>Tankers</h3><p>Besides basic certificates, tanker positions usually require specialised tanker training certificates for the cargo type. Make sure your certificates and seaman's book have plenty of validity left before applying.</p><p><a href="/en/find-a-job/?sektor=tanker">OSC tanker jobs</a> · <a href="/en/seafarer-certification/">Certification</a></p></div>
+  <div class="box"><h3>Tugboat &amp; barge</h3><p>Tugs run with small crews, so every crew member is expected to stand watch and handle maintenance. State your engine types, trading area and sea time clearly in your CV.</p><p><a href="/en/find-a-job/?sektor=tugboat">OSC tugboat jobs</a> · <a href="/en/seafarer-pathway/">Seafarer Pathway</a></p></div>
+  <div class="box"><h3>Shore / office</h3><p>For shore positions, complete your candidate profile with work history, skills and supporting documents so the OSC team can assess your fit.</p><p><a href="/en/find-a-job/?sektor=darat">OSC shore jobs</a> · <a href="/en/shore-based/candidates/">Shore candidates</a></p></div>
+  </div>
 </div></section>
 <section class="band alt"><div class="wrap">
   <div class="rule"></div><h2 id="cara">How to apply at OSC</h2>
@@ -165,8 +175,8 @@ nav ul a:focus-visible,.card:focus-visible{outline:3px solid var(--royal);outlin
 (function(){function today(){return new Date(Date.now()+8*3600e3).toISOString().slice(0,10);}
 function mark(){var t=today();document.querySelectorAll('[data-until]').forEach(function(el){if(el.getAttribute('data-until')<t){el.classList.add('closed');el.setAttribute('hidden','');}});}
 mark();var f=document.getElementById('cari'),has=!!document.querySelector('.job'),run=function(){};
-if(f&&has){var q=f.querySelector('#q'),k=f.querySelector('#jenis'),l=f.querySelector('#lokasi');function cl(v){return String(v||'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,80);}function cj(v){return v==='laut'||v==='darat'?v:'';}try{var u=new URLSearchParams(location.search);q.value=cl(u.get('q'));l.value=cl(u.get('lokasi'));k.value=cj(u.get('jenis'));}catch(e){}
-run=function(){mark();var s=(q.value||'').toLowerCase(),n=0;document.querySelectorAll('.job').forEach(function(c){var ok=!c.classList.contains('closed')&&(!s||c.textContent.toLowerCase().indexOf(s)>-1)&&(!k.value||c.getAttribute('data-kind')===k.value)&&(!l.value||(c.getAttribute('data-loc')||'').toLowerCase().indexOf(l.value.toLowerCase())>-1);c.hidden=!ok;if(ok)n++;});var o=document.getElementById('jumlah');if(o)o.textContent=n;};
+if(f&&has){var q=f.querySelector('#q'),k=f.querySelector('#jenis'),l=f.querySelector('#lokasi');var z=f.querySelector('#sektor');function cs(v){return ['tanker','tugboat','kargo','offshore','darat'].indexOf(v)>-1?v:'';}function cl(v){return String(v||'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,80);}function cj(v){return v==='laut'||v==='darat'?v:'';}try{var u=new URLSearchParams(location.search);q.value=cl(u.get('q'));l.value=cl(u.get('lokasi'));k.value=cj(u.get('jenis'));z.value=cs(u.get('sektor'));}catch(e){}
+run=function(){mark();var s=(q.value||'').toLowerCase(),n=0;document.querySelectorAll('.job').forEach(function(c){var ok=!c.classList.contains('closed')&&(!s||c.textContent.toLowerCase().indexOf(s)>-1)&&(!k.value||c.getAttribute('data-kind')===k.value)&&(!z.value||c.getAttribute('data-sector')===z.value)&&(!l.value||(c.getAttribute('data-loc')||'').toLowerCase().indexOf(l.value.toLowerCase())>-1);c.hidden=!ok;if(ok)n++;});var o=document.getElementById('jumlah');if(o)o.textContent=n;var e=document.getElementById('kosong');if(e){var fl=!!(s||k.value||l.value||z.value);e.hidden=n>0;var h=document.getElementById('kosong-judul');if(h)h.textContent=fl?'No verified OSC jobs for this selection yet.':'No open OSC jobs at the moment.';}};
 f.addEventListener('input',run);f.addEventListener('submit',function(ev){ev.preventDefault();run();});run();}
 var re=function(){if(f&&has)run();else mark();};setInterval(re,60000);document.addEventListener('visibilitychange',function(){if(!document.hidden)re();});window.addEventListener('pageshow',re);
 document.addEventListener('click',function(ev){var a=ev.target.closest&&ev.target.closest('.job a');if(!a)return;var c=a.closest('.job');if(c&&c.getAttribute('data-until')<today()){ev.preventDefault();re();}},true);})();
