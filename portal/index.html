@@ -739,8 +739,36 @@ const JOB_REQ = (() => { try { const q = new URLSearchParams(location.search).ge
   const v = sessionStorage.getItem('osc_job'); return v && JOB_RE.test(v) ? v : null; } catch (e) { return null; } })();
 const jobClear = () => { try { sessionStorage.removeItem('osc_job'); } catch (e) {} };
 const wita = () => new Date(Date.now()+8*3600e3).toISOString().slice(0,10);
-async function jobLookup(id) { try { const r = await fetch('/cari-kerja/jobs.json', {cache:'no-store'}); if (!r.ok) return null; const d = await r.json();
-  const j = (d.jobs||[]).find(x => x.id === id); return j && j.valid_through >= wita() ? j : null; } catch (e) { return null; } }
+async function jobLookup(id) {
+  try {
+    const exactId = value => typeof value === 'string' && value.length === 11 && JOB_RE.test(value);
+    const exactDate = value => {
+      if (typeof value !== 'string' || value.length !== 10 || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value)) return false;
+      const ms = Date.parse(value + 'T00:00:00.000Z');
+      return Number.isFinite(ms) && new Date(ms).toISOString().slice(0,10) === value;
+    };
+    const today = wita();
+    if (!exactId(id) || !exactDate(today)) return null;
+    const r = await fetch('/cari-kerja/jobs.json', {cache:'no-store'});
+    if (!r.ok) return null;
+    const d = await r.json();
+    if (!d || typeof d !== 'object' || Array.isArray(d) || !Array.isArray(d.jobs)) return null;
+    const seen = new Set();
+    let j = null;
+    for (const row of d.jobs) {
+      if (!row || typeof row !== 'object' || Array.isArray(row) || !exactId(row.id) || seen.has(row.id)) return null;
+      seen.add(row.id);
+      if (row.id === id) j = row;
+    }
+    if (!j || !exactDate(j.valid_through) || j.valid_through < today || j.kind !== 'laut') return null;
+    if (typeof j.title_id !== 'string' || !j.title_id.trim() || typeof j.title_en !== 'string' || !j.title_en.trim()) return null;
+    // Current legacy active-only manifest omits these fields; if supplied, deny any non-affirmative state.
+    const has = key => Object.prototype.hasOwnProperty.call(j, key);
+    if ((has('status') && j.status !== 'active') || (has('active') && j.active !== true) ||
+        (has('rights_revoked') && j.rights_revoked !== false)) return null;
+    return j;
+  } catch (e) { return null; }
+}
 function jobNotice(html) { const a = $('#app'); if (!a) return; const d = document.createElement('div'); d.className = 'card'; d.id = 'jobapply'; d.innerHTML = html; a.insertBefore(d, a.children[1] || null); }
 async function wireJobOther() { if (!JOB_REQ) return; jobNotice(`<h2>${t('jobTitle')}</h2><div class="msg info">${esc(t('jobCrewOnly').replace('{job}', JOB_REQ))}</div>`); jobClear(); }
 async function wireJobCrew(uid, c) {
