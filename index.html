@@ -147,7 +147,7 @@ nav{position:static}html{scroll-padding-top:0}
 .jobsearch{display:flex;gap:8px;margin:18px 0 6px;max-width:560px}.jobsearch input{flex:1;min-width:0;font:inherit;padding:12px 14px;border-radius:10px;border:2px solid #fff}.jobsearch button{font:700 15px Montserrat,sans-serif;padding:12px 18px;border-radius:10px;border:0;background:var(--gold);color:#0b1f4d;cursor:pointer}.jobsearch button:focus-visible,.jobsearch input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}@media(max-width:520px){.jobsearch{flex-direction:column}}.jobsearch{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);max-width:600px}.jobsearch select{min-width:0;font:inherit;padding:12px 14px;border-radius:10px;border:2px solid #fff;background:#fff;color:#0b1f4d}.jobsearch select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}@media(max-width:520px){.jobsearch{grid-template-columns:minmax(0,1fr)}}
 footer.osc-foot{padding-bottom:104px}
 </style>
-<style>html{scroll-padding-bottom:96px}.certchip a::after{content:" →" / ""}</style></head>
+<style>html{scroll-padding-bottom:96px}.certchip a::after{content:" →" / ""}</style><style>/* HOME-JOBS-MEGAMENU-01 */nav .wrap{position:relative}nav ul li.mm-li{display:flex;align-items:center}.mm-t{border:0;background:transparent;color:inherit;cursor:pointer;padding:9px 6px 9px 0;border-radius:6px;font:inherit}.mm-t:focus-visible{outline:3px solid var(--gold);outline-offset:1px}.mm-c{display:inline-block;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .15s}.mm-t[aria-expanded="true"] .mm-c{transform:translateY(2px) rotate(-135deg)}.mm{position:absolute;left:max(5vw,16px);right:max(5vw,16px);top:100%;z-index:20;background:#fff;color:var(--navy);border:1px solid #d9e1f2;border-top:3px solid var(--gold);border-radius:0 0 14px 14px;box-shadow:0 18px 40px rgba(3,10,40,.18);max-height:min(70vh,560px);overflow-y:auto;overscroll-behavior:contain;padding:18px 22px 14px}.mm-in{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px 22px}.mm-h{margin:0 0 6px;font:700 13px Montserrat,Inter,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#8a6a12}.mm ul{display:block;list-style:none;margin:0;padding:0;width:auto}.mm li{display:block}.mm ul a{display:block;padding:7px 0;font-weight:500;font-size:15px;white-space:normal;color:var(--navy);text-decoration:none;border-radius:0}.mm ul a:hover{text-decoration:underline}.mm ul a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}.mm-note{margin:12px 0 0;padding-top:10px;border-top:1px solid #e6ebf5;font-size:13px;color:#4a5878}@media(max-width:1100px){.mm-in{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:700px){.mm{left:8px;right:8px;max-height:65vh;padding:14px 16px}.mm-in{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}@media(max-width:420px){.mm-in{grid-template-columns:minmax(0,1fr)}}@media(max-width:700px){html.mm-open .wa,html.mm-open .osc-ics-launch{visibility:hidden}}</style></head>
 <body>
 <a class="skip" data-i18n="skip" href="#beranda">Lewati ke konten</a>
 <nav><div class="wrap">
@@ -157,7 +157,7 @@ footer.osc-foot{padding-bottom:104px}
     <li><a data-i18n="nav_price" href="#tarif">Tarif</a></li>
     <li><a data-i18n="nav_shore" href="/shore-based/">Shore-Based</a></li>
     <li><a data-i18n="nav_seafarer" href="/jalur-pelaut/">Jalur Pelaut</a></li>
-    <li><a data-i18n="nav_jobs" data-door="jobs" href="/cari-kerja/">Cari Kerja</a></li>
+    <li class="mm-li"><a data-i18n="nav_jobs" data-door="jobs" href="/cari-kerja/">Cari Kerja</a><button type="button" class="mm-t" aria-expanded="false" aria-controls="mm-jobs" hidden><span class="sr" data-i18n="mm_toggle">Buka menu Cari Kerja</span><span aria-hidden="true" class="mm-c"></span></button><div class="mm" id="mm-jobs" hidden><div class="mm-in"><div class="mm-col"><p class="mm-h" data-i18n="mm_h_search">Cari lowongan</p><ul><li><a data-i18n="mm_all" href="/cari-kerja/" data-href-en="/en/find-a-job/">Semua lowongan OSC</a></li><li><a data-i18n="mm_portal" href="/portal/?lang=id" data-href-en="/portal/?lang=en">Masuk Portal OSC</a></li><li><a data-i18n="mm_register" href="/portal/?daftar=crew&amp;lang=id" data-href-en="/portal/?daftar=crew&amp;lang=en">Daftar sebagai kandidat pelaut</a></li><li><a data-i18n="mm_cv" href="#kontak" data-href-en="#kontak">Kirim CV</a></li></ul></div><div class="mm-col"><p class="mm-h" data-i18n="mm_h_rank">Jabatan di kapal</p><ul><li><a data-i18n="mm_deck" href="/cari-kerja/?q=Mualim" data-href-en="/en/find-a-job/?q=Officer">Perwira dek (Mualim)</a></li><li><a data-i18n="mm_kkm" href="/cari-kerja/?q=KKM" data-href-en="/en/find-a-job/?q=KKM">KKM / Chief Engineer</a></li><li><a data-i18n="mm_eng" href="/cari-kerja/?q=Masinis" data-href-en="/en/find-a-job/?q=Engineer">Masinis / Engineer</a></li><li><a data-i18n="mm_rating" href="/cari-kerja/?q=ABK" data-href-en="/en/find-a-job/?q=AB">ABK / Rating</a></li><li><a data-i18n="mm_cook" href="/cari-kerja/?q=Juru+masak" data-href-en="/en/find-a-job/?q=Cook">Juru masak</a></li></ul></div><div class="mm-col"><p class="mm-h" data-i18n="mm_h_sector">Sektor kapal</p><ul><li><a data-i18n="mm_tanker" href="/cari-kerja/?sektor=tanker" data-href-en="/en/find-a-job/?sektor=tanker">Tanker</a></li><li><a data-i18n="mm_tug" href="/cari-kerja/?sektor=tugboat" data-href-en="/en/find-a-job/?sektor=tugboat">Tugboat &amp; tongkang</a></li><li><a data-i18n="mm_cargo" href="/cari-kerja/?sektor=kargo" data-href-en="/en/find-a-job/?sektor=kargo">Kargo &amp; curah</a></li><li><a data-i18n="mm_off" href="/cari-kerja/?sektor=offshore" data-href-en="/en/find-a-job/?sektor=offshore">Offshore</a></li></ul></div><div class="mm-col"><p class="mm-h" data-i18n="mm_h_shore">Darat / kantor</p><ul><li><a data-i18n="mm_shorejobs" href="/cari-kerja/?sektor=darat" data-href-en="/en/find-a-job/?sektor=darat">Lowongan darat</a></li><li><a data-i18n="mm_shorecand" href="/shore-based/kandidat/" data-href-en="/en/shore-based/candidates/">Informasi kandidat darat</a></li></ul></div><div class="mm-col"><p class="mm-h" data-i18n="mm_h_prep">Persiapan karier</p><ul><li><a data-i18n="mm_guide" href="/karier/" data-href-en="/en/career-guide/">Panduan karier</a></li><li><a data-i18n="mm_path" href="/jalur-pelaut/" data-href-en="/en/seafarer-pathway/">Jalur Pelaut</a></li><li><a data-i18n="mm_cert" href="/sertifikasi-pelaut/" data-href-en="/en/seafarer-certification/">Sertifikasi &amp; diklat</a></li><li><a data-i18n="mm_fraud" href="/karier/#waspada" data-href-en="/en/career-guide/#waspada">Waspada penipuan lowongan</a></li></ul></div></div><p class="mm-note" data-i18n="mm_note">Hanya lowongan yang dikelola langsung oleh OSC yang ditampilkan. Melamar tidak dipungut biaya.</p></div></li><!--HOME-JOBS-MEGAMENU-01-->
     <li><a data-i18n="nav_emp" data-door="emp" href="/perusahaan/">Perusahaan</a></li>
     <li><a data-i18n="nav_cert" href="/sertifikasi-pelaut/">Sertifikasi</a></li>
     <li><a data-i18n="nav_leaders" href="#pimpinan">Pimpinan</a></li>
@@ -384,6 +384,33 @@ const EN = {
 "nav_shore": "Shore-Based",
 "nav_seafarer": "Seafarer Pathway",
 "nav_jobs": "Find a Job",
+"mm_h_search": "Job search",
+"mm_all": "All OSC jobs",
+"mm_portal": "OSC Portal login",
+"mm_register": "Register as a seafarer candidate",
+"mm_cv": "Send CV",
+"mm_h_rank": "Shipboard ranks",
+"mm_deck": "Deck officers",
+"mm_kkm": "Chief Engineer / KKM",
+"mm_eng": "Engineers",
+"mm_rating": "Ratings / AB",
+"mm_cook": "Cooks",
+"mm_h_sector": "Vessel sectors",
+"mm_tanker": "Tanker",
+"mm_tug": "Tugboat &amp; barge",
+"mm_cargo": "Cargo &amp; bulk",
+"mm_off": "Offshore",
+"mm_h_shore": "Shore / office",
+"mm_shorejobs": "Shore jobs",
+"mm_shorecand": "Shore candidate information",
+"mm_h_prep": "Career preparation",
+"mm_guide": "Career guide",
+"mm_path": "Seafarer Pathway",
+"mm_cert": "Certification &amp; training",
+"mm_fraud": "Job scam warning",
+"mm_note": "Only vacancies managed directly by OSC are listed. Applications are free.",
+"mm_toggle": "Open Find a Job menu",
+"mm_close": "Close",
 "js_label": "Rank or keyword",
 "js_btn": "Search jobs",
 "js_privacy_note": "Enter only a rank, keyword or location, not personal information.",
@@ -498,6 +525,16 @@ const T = {
 // UX-SKIP-01: lompat ke konten memindahkan fokus DOM, bukan hanya menggulir.
 document.querySelector('a.skip').addEventListener('click', e => { const t = document.getElementById('beranda'); if (!t) return; e.preventDefault(); t.focus({preventScroll: true}); t.scrollIntoView(); try { history.replaceState(history.state, '', '#beranda'); } catch (x) {} });
 document.querySelectorAll('form[data-door="jobs-search"]').forEach(fm => { fm.addEventListener('submit', () => { fm.querySelectorAll('#hl,#hs').forEach(x => { if (!String(x.value || '').trim()) x.disabled = true; }); }); window.addEventListener('pageshow', () => { fm.querySelectorAll('#hl,#hs').forEach(x => { x.disabled = false; }); }); });
+
+(() => { const li = document.querySelector('nav li.mm-li'); if (!li) return; const t = li.querySelector('.mm-t'), m = li.querySelector('#mm-jobs'); if (!t || !m) return; t.hidden = false;
+  const setOpen = o => { t.setAttribute('aria-expanded', o ? 'true' : 'false'); m.hidden = !o; document.documentElement.classList.toggle('mm-open', !!o); };
+  t.addEventListener('click', e => { e.stopPropagation(); setOpen(m.hidden); if (!m.hidden) { const f = m.querySelector('a'); if (f && e.detail === 0) f.focus(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !m.hidden) { setOpen(false); t.focus(); } });
+  document.addEventListener('click', e => { if (!m.hidden && !li.contains(e.target)) setOpen(false); });
+  li.addEventListener('focusout', e => { if (!m.hidden && e.relatedTarget && !li.contains(e.relatedTarget)) setOpen(false); });
+  m.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a'); if (a && (a.getAttribute('href') || '').charAt(0) === '#') setOpen(false); });
+  window.addEventListener('pageshow', () => setOpen(false));
+})();
 const i18nEls = [...document.querySelectorAll('[data-i18n]')];
 i18nEls.forEach(el => { el.dataset.idText = el.innerHTML; });
 const setLang = l => {
