@@ -144,7 +144,7 @@ dialog#installHelp p{font-size:16px}
 
 /* A11Y-NAV-01: menu atas tidak menempel di layar < 1280px (menu berbaris banyak menutupi fokus/isi); desktop tetap menempel */
 nav{position:static}html{scroll-padding-top:0}
-.jobsearch{display:flex;gap:8px;margin:18px 0 6px;max-width:560px}.jobsearch input{flex:1;min-width:0;font:inherit;padding:12px 14px;border-radius:10px;border:2px solid #fff}.jobsearch button{font:700 15px Montserrat,sans-serif;padding:12px 18px;border-radius:10px;border:0;background:var(--gold);color:#0b1f4d;cursor:pointer}.jobsearch button:focus-visible,.jobsearch input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}@media(max-width:520px){.jobsearch{flex-direction:column}}
+.jobsearch{display:flex;gap:8px;margin:18px 0 6px;max-width:560px}.jobsearch input{flex:1;min-width:0;font:inherit;padding:12px 14px;border-radius:10px;border:2px solid #fff}.jobsearch button{font:700 15px Montserrat,sans-serif;padding:12px 18px;border-radius:10px;border:0;background:var(--gold);color:#0b1f4d;cursor:pointer}.jobsearch button:focus-visible,.jobsearch input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}@media(max-width:520px){.jobsearch{flex-direction:column}}.jobsearch{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);max-width:600px}.jobsearch select{min-width:0;font:inherit;padding:12px 14px;border-radius:10px;border:2px solid #fff;background:#fff;color:#0b1f4d}.jobsearch select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}@media(max-width:520px){.jobsearch{grid-template-columns:minmax(0,1fr)}}
 footer.osc-foot{padding-bottom:104px}
 </style>
 <style>html{scroll-padding-bottom:96px}.certchip a::after{content:" →" / ""}</style></head>
@@ -194,9 +194,13 @@ footer.osc-foot{padding-bottom:104px}
       <form class="jobsearch" role="search" action="/cari-kerja/" method="get" data-door="jobs-search" aria-label="Cari lowongan OSC">
         <label for="hq" class="sr" data-i18n="js_label">Jabatan atau kata kunci</label>
         <input id="hq" name="q" type="search" placeholder="Jabatan atau kata kunci, mis. Mualim II" data-ph-en="Rank or keyword, e.g. Second Officer" autocomplete="off" maxlength="80" aria-describedby="jobsearch-note">
+        <label for="hl" class="sr" data-i18n="js_loc_label">Lokasi atau negara</label>
+        <input id="hl" name="lokasi" type="search" placeholder="Lokasi atau negara" data-ph-en="Location or country" autocomplete="off" maxlength="80" aria-describedby="jobsearch-note">
+        <label for="hs" class="sr" data-i18n="js_sec_label">Sektor</label>
+        <select id="hs" name="sektor"><option value="" data-i18n="js_sec_all">Semua sektor</option><option value="tanker" data-i18n="js_sec_tanker">Tanker</option><option value="tugboat" data-i18n="js_sec_tug">Tugboat &amp; tongkang</option><option value="kargo" data-i18n="js_sec_cargo">Kargo &amp; curah</option><option value="offshore" data-i18n="js_sec_off">Offshore</option><option value="darat" data-i18n="js_sec_shore">Darat / kantor</option></select>
         <button type="submit" data-i18n="js_btn">Cari lowongan</button>
-      </form>
-      <p id="jobsearch-note" data-i18n="js_privacy_note">Masukkan hanya jabatan atau kata kunci, bukan data pribadi.</p>
+      </form><!--HOME-JOBS-ENTRY-01-->
+      <p id="jobsearch-note" data-i18n="js_privacy_note">Masukkan hanya jabatan, kata kunci atau lokasi, bukan data pribadi.</p>
       <p><a data-i18n="hero_admin" href="/jalur-pelaut/administrasi/" data-href-en="/en/seafarer-pathway/administration/" style="color:#fff;text-decoration:underline">Layanan administrasi dokumen pelaut</a> · <a data-i18n="hero_mpn" href="/jalur-pelaut/#maritime-partner-network" data-href-en="/en/seafarer-pathway/#maritime-partner-network" style="color:#fff;text-decoration:underline">OSC Maritime Partner Network</a></p>
       <p><a data-i18n="hero_shore_candidate" href="/shore-based/kandidat/" data-door="shore-candidate" style="color:#fff;text-decoration:underline">Informasi kandidat tenaga kerja darat</a></p>
       <p><a data-i18n="hero_jobs" href="/cari-kerja/" data-door="jobs" style="color:#fff;text-decoration:underline">Cari Kerja OSC: lowongan &amp; pendaftaran kandidat</a></p>
@@ -382,7 +386,15 @@ const EN = {
 "nav_jobs": "Find a Job",
 "js_label": "Rank or keyword",
 "js_btn": "Search jobs",
-"js_privacy_note": "Enter only a rank or keyword, not personal information.",
+"js_privacy_note": "Enter only a rank, keyword or location, not personal information.",
+"js_loc_label": "Location or country",
+"js_sec_label": "Sector",
+"js_sec_all": "All sectors",
+"js_sec_tanker": "Tanker",
+"js_sec_tug": "Tugboat &amp; barge",
+"js_sec_cargo": "Cargo &amp; bulk",
+"js_sec_off": "Offshore",
+"js_sec_shore": "Shore / office",
 "f_seek": "Job seekers",
 "f_emp": "Employers",
 "f_osc": "OSC",
@@ -485,6 +497,7 @@ const T = {
 };
 // UX-SKIP-01: lompat ke konten memindahkan fokus DOM, bukan hanya menggulir.
 document.querySelector('a.skip').addEventListener('click', e => { const t = document.getElementById('beranda'); if (!t) return; e.preventDefault(); t.focus({preventScroll: true}); t.scrollIntoView(); try { history.replaceState(history.state, '', '#beranda'); } catch (x) {} });
+document.querySelectorAll('form[data-door="jobs-search"]').forEach(fm => { fm.addEventListener('submit', () => { fm.querySelectorAll('#hl,#hs').forEach(x => { if (!String(x.value || '').trim()) x.disabled = true; }); }); window.addEventListener('pageshow', () => { fm.querySelectorAll('#hl,#hs').forEach(x => { x.disabled = false; }); }); });
 const i18nEls = [...document.querySelectorAll('[data-i18n]')];
 i18nEls.forEach(el => { el.dataset.idText = el.innerHTML; });
 const setLang = l => {
