@@ -9,6 +9,8 @@
 <title>PT Osher Samudra Crewing | OSC Crewing Balikpapan</title>
 <meta name="description" content="PT Osher Samudra Crewing (OSC) — penyedia dan penempatan awak kapal (crew) serta tenaga kerja maritim dari Balikpapan, Kalimantan Timur, untuk armada di seluruh dunia. Crewing agency for shipowners and principals worldwide.">
 <link rel="canonical" href="https://osc-crew.com/">
+<link rel="alternate" hreflang="id" href="https://osc-crew.com/">
+<link rel="alternate" hreflang="en" href="https://osc-crew.com/en/">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png">
 <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png">
@@ -119,6 +121,7 @@ footer{padding:24px max(5vw,16px);font-size:14px;color:var(--mute);border-top:1p
 .lang button{min-width:48px;min-height:40px;border:0;background:#fff;color:var(--navy);font:700 14px Montserrat,sans-serif;cursor:pointer}
 .lang button[aria-pressed=true]{background:var(--navy);color:#fff}
 .lang button:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
+.lang a{display:inline-flex;align-items:center;justify-content:center;min-width:48px;min-height:40px;background:#fff;color:var(--navy);font:700 14px Montserrat,sans-serif;text-decoration:none}.lang a[aria-current=page]{background:var(--navy);color:#fff}.lang a:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
 nav ul a{white-space:nowrap}
 .lang{order:2;margin-left:auto}nav ul{order:3;width:100%;margin:0}
 .wa{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:20;display:flex;align-items:center;gap:10px;min-height:56px;padding:0 20px 0 16px;border-radius:999px;background:#1fa855;color:#fff;font:700 16px Montserrat,sans-serif;text-decoration:none;box-shadow:0 10px 28px rgba(5,40,20,.35)}
@@ -167,7 +170,7 @@ footer.osc-foot{padding-bottom:104px}
     <li class="mm-li mm-li-s"><a data-i18n="nav_portal" href="/portal/">Portal</a><button type="button" class="mm-t" aria-expanded="false" aria-controls="mm-portal" hidden><span class="sr" data-i18n="dd_t_portal">Buka menu Portal</span><span aria-hidden="true" class="mm-c"></span></button><div class="mm mm-s" id="mm-portal" hidden><ul><li><a data-i18n="dd_po_login" href="/portal/?lang=id" data-href-en="/portal/?lang=en">Masuk Portal OSC</a></li><li><a data-i18n="dd_po_crew" href="/portal/?daftar=crew&amp;lang=id" data-href-en="/portal/?daftar=crew&amp;lang=en">Daftar sebagai pelaut</a></li><li><a data-i18n="dd_po_principal" href="/portal/?daftar=principal&amp;lang=id" data-href-en="/portal/?daftar=principal&amp;lang=en">Daftar sebagai principal</a></li><li><a data-i18n="dd_po_darat" href="/portal/?daftar=darat&amp;lang=id" data-href-en="/portal/?daftar=darat&amp;lang=en">Daftar sebagai kandidat darat</a></li><li><a data-i18n="dd_po_klien" href="/portal/?daftar=klien&amp;lang=id" data-href-en="/portal/?daftar=klien&amp;lang=en">Daftar sebagai perusahaan</a></li></ul></div></li>
     <li><a data-i18n="cv" class="cv" href="#kontak">Kirim CV</a></li>
   </ul>
-  <div class="lang" role="group" aria-label="Bahasa / Language"><button type="button" data-l="id" aria-pressed="true">ID</button><button type="button" data-l="en" aria-pressed="false">EN</button></div>
+  <div class="lang" role="group" aria-label="Bahasa / Language"><a href="/" hreflang="id" lang="id" aria-current="page">ID</a><a href="/en/" hreflang="en" lang="en">EN</a></div>
 </div></nav>
 
 <header class="band hero" id="beranda" tabindex="-1">
@@ -579,9 +582,7 @@ const EN = {
 "fbpage": "OSC page"
 };
 
-let LANG = 'id';
-try { LANG = localStorage.getItem('osc-lang') || ''; } catch (e) {}
-if (LANG !== 'id' && LANG !== 'en') LANG = /^id\b/i.test(navigator.language || '') ? 'id' : 'en';
+let LANG = document.documentElement.lang === 'en' ? 'en' : 'id'; /* GLOBAL-SEO-ENTRY-01: URL menentukan bahasa */
 const T = {
   id: {copied:'Email tersalin', fbSoon:'', open:'Buka ', fallback:'Umpan langsung tampil saat website dibuka di osc-crew.com. Sementara itu, buka kanalnya langsung:', copyright:'', d:['Video penuh','Reels','Bagikan ulang','osc-crew.com']},
   en: {copied:'Email copied', fbSoon:'', open:'Open ', fallback:'Live feeds appear when the site is opened at osc-crew.com. Meanwhile, open the channel directly:', copyright:'', d:['Full video','Reels','Reshare','osc-crew.com']}
@@ -626,7 +627,6 @@ const setLang = l => {
   document.querySelectorAll('.lang button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === l)));
   document.querySelectorAll('.fallback p').forEach(p => { p.textContent = T[l].fallback; });
   document.querySelectorAll('.fallback .btn').forEach(a => { a.textContent = T[l].open + a.dataset.name; });
-  try { localStorage.setItem('osc-lang', l); } catch (e) {}
   try { if (window.gtag) gtag('event', 'language_view', {language: l}); } catch (e) {}
   const waText = l === 'en' ? 'Hello OSC, I would like to inquire about your crewing services.' : 'Halo OSC, saya ingin bertanya.';
   document.querySelectorAll('.wa, .wa-link').forEach(a => { a.href = 'https://wa.me/6285753046384?text=' + encodeURIComponent(waText); });
