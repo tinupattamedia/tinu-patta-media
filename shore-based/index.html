@@ -71,7 +71,7 @@ html{scroll-padding-top:80px}
 footer.osc-foot{padding-bottom:104px}
 </style>
 </head>
-<body>
+<body><style>.skip{position:absolute;left:8px;top:-80px;z-index:30;background:var(--navy);color:#fff;padding:10px 16px;border-radius:6px;font-weight:700;text-decoration:none;outline:3px solid var(--gold);outline-offset:2px}.skip:focus,.skip:focus-visible{top:8px}#konten-utama:focus{outline:none}</style><a class="skip" data-i18n="skip" href="#konten-utama">Lewati ke konten utama</a>
 <nav><div class="wrap">
   <a class="brand" href="/"><img src="/img/mark.png" alt="Logo OSC" width="80" height="46"><span>OSHER<small>SAMUDRA CREWING</small></span></a>
   <ul>
@@ -93,7 +93,7 @@ footer.osc-foot{padding-bottom:104px}
   <p data-i18n="hero_p">Tenaga kerja darat dan dukungan rekrutmen untuk kebutuhan operasional perusahaan.</p>
 </div></header>
 
-<main>
+<main id="konten-utama" tabindex="-1">
 <section class="band" id="pilih"><div class="wrap">
   <div class="rule"></div>
   <h2 data-i18n="door_h">Pilih jalur Anda</h2>
@@ -201,6 +201,7 @@ const EN = {
 "cta": "Contact OSC",
 "cta_note": "Opens your email client; does not send automatically.",
 "legal_78200": "Based on Business Identification Number (NIB) 2008260023549 (OSS RBA), PT Osher Samudra Crewing (OSC) is registered under KBLI 78200 — Temporary Employment and Other Human Resources Provision Activities. Services are subject to applicable licensing requirements, workforce qualifications and contractual agreements.",
+"skip": "Skip to main content",
 "terms": "Services are subject to legal and capacity review and a written agreement."
 };
 document.getElementById('yr').textContent = new Date().getFullYear();
