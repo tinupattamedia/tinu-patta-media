@@ -201,6 +201,8 @@ footer.osc-foot{padding-bottom:104px}
         <input id="hl" name="lokasi" type="search" placeholder="Location or country" data-ph-en="Location or country" autocomplete="off" maxlength="80" aria-describedby="jobsearch-note">
         <label for="hs" class="sr" data-i18n="js_sec_label">Sector</label>
         <select id="hs" name="sektor"><option value="" data-i18n="js_sec_all">All sectors</option><option value="tanker" data-i18n="js_sec_tanker">Tanker</option><option value="tugboat" data-i18n="js_sec_tug">Tugboat &amp; barge</option><option value="kargo" data-i18n="js_sec_cargo">Cargo &amp; bulk</option><option value="offshore" data-i18n="js_sec_off">Offshore</option><option value="darat" data-i18n="js_sec_shore">Shore / office</option></select>
+        <label for="hk" class="sr" data-i18n="js_vg_label">Vessel group</label>
+        <select id="hk" name="kelompok_kapal"><option value="" data-i18n="js_vg_all">All vessel groups</option><option value="small-craft" data-i18n="js_vg_small_craft">Small craft &amp; workboats</option><option value="tug-barge" data-i18n="js_vg_tug_barge">Tugs &amp; barges</option><option value="inland" data-i18n="js_vg_inland">Inland waterways</option><option value="fishing" data-i18n="js_vg_fishing">Fishing vessels</option><option value="aquaculture" data-i18n="js_vg_aquaculture">Aquaculture support</option><option value="leisure" data-i18n="js_vg_leisure">Leisure vessels</option><option value="passenger" data-i18n="js_vg_passenger">Passenger vessels</option><option value="general-cargo" data-i18n="js_vg_general_cargo">General cargo</option><option value="container" data-i18n="js_vg_container">Container ships</option><option value="dry-bulk" data-i18n="js_vg_dry_bulk">Dry bulk</option><option value="roro" data-i18n="js_vg_roro">Ro-Ro &amp; vehicle carriers</option><option value="tanker" data-i18n="js_vg_tanker">Liquid tankers</option><option value="gas" data-i18n="js_vg_gas">Gas carriers</option><option value="offshore-support" data-i18n="js_vg_offshore_support">Offshore support</option><option value="offshore-production" data-i18n="js_vg_offshore_production">Offshore production &amp; drilling units</option><option value="marine-construction" data-i18n="js_vg_marine_construction">Marine construction &amp; dredging</option><option value="survey-research" data-i18n="js_vg_survey_research">Survey &amp; research</option><option value="public-special" data-i18n="js_vg_public_special">Safety &amp; special service</option><option value="other" data-i18n="js_vg_other">Other type</option></select><!--HOME-VESSEL-GROUP-01-->
         <button type="submit" data-i18n="js_btn">Search jobs</button>
       </form><!--HOME-JOBS-ENTRY-01-->
       <p id="jobsearch-note" data-i18n="js_privacy_note">Enter only a rank, keyword or location, not personal information.</p>
@@ -489,6 +491,27 @@ const EN = {
 "js_sec_cargo": "Cargo &amp; bulk",
 "js_sec_off": "Offshore",
 "js_sec_shore": "Shore / office",
+ "js_vg_label": "Vessel group",
+ "js_vg_all": "All vessel groups",
+ "js_vg_small_craft": "Small craft &amp; workboats",
+ "js_vg_tug_barge": "Tugs &amp; barges",
+ "js_vg_inland": "Inland waterways",
+ "js_vg_fishing": "Fishing vessels",
+ "js_vg_aquaculture": "Aquaculture support",
+ "js_vg_leisure": "Leisure vessels",
+ "js_vg_passenger": "Passenger vessels",
+ "js_vg_general_cargo": "General cargo",
+ "js_vg_container": "Container ships",
+ "js_vg_dry_bulk": "Dry bulk",
+ "js_vg_roro": "Ro-Ro &amp; vehicle carriers",
+ "js_vg_tanker": "Liquid tankers",
+ "js_vg_gas": "Gas carriers",
+ "js_vg_offshore_support": "Offshore support",
+ "js_vg_offshore_production": "Offshore production &amp; drilling units",
+ "js_vg_marine_construction": "Marine construction &amp; dredging",
+ "js_vg_survey_research": "Survey &amp; research",
+ "js_vg_public_special": "Safety &amp; special service",
+ "js_vg_other": "Other type",
 "f_seek": "Job seekers",
 "f_emp": "Employers",
 "f_osc": "OSC",
@@ -723,5 +746,6 @@ setLang(LANG);
 }
 </script>
 <script defer src="/osc-ics/osc-ics.min.js?v=20261223b"></script>
+<script>/*HOME-VESSEL-GROUP-01*/(function(){var f=document.querySelector('form[data-door="jobs-search"]');if(!f)return;var s=f.querySelector("#hs"),k=f.querySelector("#hk");if(!s||!k)return;function sync(){var d=s.value==="darat";if(d)k.value="";k.disabled=d;}s.addEventListener("change",sync);f.addEventListener("submit",function(){sync();if(k.value==="")k.disabled=true;});window.addEventListener("pageshow",sync);sync();})();</script>
 </body>
 </html>
