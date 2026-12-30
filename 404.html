@@ -30,22 +30,32 @@ a:focus-visible{outline:3px solid var(--royal);outline-offset:2px}
 <a class="brand" href="/">PT Osher Samudra Crewing</a>
 <h1>Halaman tidak ditemukan</h1>
 <p>Alamat yang Anda buka tidak ada atau sudah dipindahkan. Silakan lanjut dari salah satu halaman berikut.</p>
+<p id="job-id" hidden>Lowongan ini mungkin sudah ditutup atau dipindahkan. <a href="/cari-kerja/">Lihat lowongan OSC yang masih dibuka</a>.</p>
 <ul>
 <li><a href="/">Beranda</a></li>
 <li><a href="/cari-kerja/">Cari Kerja</a></li>
 <li><a href="/karier/">Panduan Karier</a></li>
 <li><a href="/pasang-lowongan/">Pasang Lowongan</a></li>
+<li><a href="/sertifikasi-pelaut/">Sertifikasi &amp; Diklat</a></li>
+<li><a href="/jalur-pelaut/">Jalur Pelaut</a></li>
+<li><a href="/perusahaan/">Untuk Perusahaan</a></li>
+<li><a href="/shore-based/">Shore-Based</a></li>
 </ul>
-<section lang="en" aria-labelledby="en-h">
+<section id="en" lang="en" aria-labelledby="en-h">
 <h2 id="en-h">Page not found</h2>
 <p>The address you opened does not exist or has moved. Please continue from one of these pages.</p>
+<p id="job-en" hidden>This vacancy may have closed or moved. <a href="/en/find-a-job/" hreflang="en">See OSC vacancies that are still open</a>.</p>
 <ul>
 <li><a href="/en/" hreflang="en">Home</a></li>
 <li><a href="/en/find-a-job/" hreflang="en">Find a Job</a></li>
 <li><a href="/en/career-guide/" hreflang="en">Career Guide</a></li>
 <li><a href="/en/employers/" hreflang="en">Employers</a></li>
+<li><a href="/en/post-a-job/" hreflang="en">Post a Job</a></li>
+<li><a href="/en/seafarer-certification/" hreflang="en">Seafarer Certification</a></li>
+<li><a href="/en/seafarer-pathway/" hreflang="en">Seafarer Pathway</a></li>
 </ul>
 </section>
 </main>
+<script>/*UX-404-HUBS-01*/(function(){try{var p=location.pathname||"",m=document.getElementById("isi"),en=document.getElementById("en");if(/^\/en(\/|$)/.test(p)&&m&&en){document.documentElement.lang="en";en.removeAttribute("lang");var h=m.querySelector("h1"),b=m.querySelector(".brand");m.insertBefore(en,b.nextSibling);var s=document.createElement("section");s.lang="id";while(en.nextSibling){s.appendChild(en.nextSibling)}m.appendChild(s);var e2=en.querySelector("h2"),i1=s.querySelector("h1");if(e2&&i1){var n1=document.createElement("h1");n1.id="en-h";n1.textContent=e2.textContent;e2.replaceWith(n1);var n2=document.createElement("h2");n2.textContent=i1.textContent;i1.replaceWith(n2)}document.title="Page not found / Halaman tidak ditemukan | PT Osher Samudra Crewing";var k=document.querySelector(".skip");if(k)k.textContent="Skip to content"}if(/^\/cari-kerja\/./.test(p)){var a=document.getElementById("job-id");if(a)a.hidden=false}if(/^\/en\/find-a-job\/./.test(p)){var c=document.getElementById("job-en");if(c)c.hidden=false}}catch(x){}})();</script>
 </body>
 </html>
