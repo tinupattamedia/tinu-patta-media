@@ -1,0 +1,50 @@
+PEMBERITAHUAN LISENSI DATA WILAYAH / REGIONAL DATA LICENSE NOTICE
+==================================================================
+
+Berkas /data/geo/wilayah-id-v1.json berisi informasi dari basis data
+"idn-area-data" (c) idn-area-data contributors, yang tersedia di bawah
+Open Database License (ODbL) 1.0.
+
+This file /data/geo/wilayah-id-v1.json contains information from the
+"idn-area-data" database (c) idn-area-data contributors, which is made
+available under the Open Database License (ODbL) 1.0.
+
+Lisensi / License:
+  https://opendatacommons.org/licenses/odbl/1-0/
+  Salinan / copy: /data/geo/LICENSE-ODbL-1.0.md (dari/from package/data/LICENSE.md)
+
+Sumber / Source:
+  Repositori upstream: https://github.com/fityannugroho/idn-area-data
+  Paket: idn-area-data@4.0.1
+  https://registry.npmjs.org/idn-area-data/-/idn-area-data-4.0.1.tgz
+  integrity sha512-PhNSIl5T7swVwwWxJOFMtCaeHAF9TUu0HLDf+36EIWZro9j7au83AFIJiBQGL+iRsBDA2OlpJ5fjiqxNYndzOQ==
+  sha256 tgz           8d47ffb2be39c08aacb0a2dd43193a1edb5754edb1022d57158341c702acc32d
+  sha256 provinces.csv ee9e5b5aaca298c41aef1aa0888285e103856f1414134bbb7afc68b294c9a89d
+  sha256 regencies.csv d5fbd54bb1500bbf5e194ddc94a3806df6e6837a310146dfa646b085bd99c0ae
+  sha256 LICENSE.md    26901bbfe8058500ce8f4eecf7fb11cd13196a0f1e7ff3aeb1bfcea00ca2b570
+  Perangkat lunak paket berlisensi MIT; hanya datanya yang dipakai di sini.
+  The package software is MIT-licensed; only its data is used here.
+
+Transformasi / Changes:
+  - Diambil 38 provinsi (code, name) dan 514 kabupaten/kota
+    (code, province_code, name); tanpa kecamatan, desa, atau pulau.
+  - Ditambah kolom jenis (kabupaten, kota, kabupaten_administrasi,
+    kota_administrasi) yang diturunkan dari awalan nama.
+  - Kode dan nama tidak diubah; urutan sumber dipertahankan.
+  - Ditambah metadata (edisi, lisensi, sumber, hash). Format JSON ringkas.
+  Basis data turunan ini (wilayah-id-v1.json) juga tersedia di bawah ODbL 1.0
+  pada alamat di atas. / This derivative database is also offered under
+  ODbL 1.0 at the address above.
+
+Batas / Scope:
+  Data wilayah ini terpisah dari data lowongan kerja OSC dan hanya dipakai
+  sebagai pilihan penyaring lokasi. Lisensi ini tidak memberi atau
+  menyatakan izin penempatan, kemitraan, atau hak publikasi lowongan.
+  This regional data is separate from OSC job data and is used only as
+  location filter choices. This license grants or implies no placement
+  licence, partnership, or job-publication right.
+
+  Kode/nama mengacu Kepmendagri 300.2.2-2138/2025 jo. 300.2.2-2430/2025
+  menurut sumber upstream; kecocokan baris per baris dengan lampiran resmi
+  belum diverifikasi oleh OSC. / Row-level match with the official annex
+  has not yet been verified by OSC.
