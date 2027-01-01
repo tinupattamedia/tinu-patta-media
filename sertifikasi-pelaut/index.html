@@ -166,9 +166,16 @@ nav ul a:focus-visible,.card:focus-visible{outline:3px solid var(--royal);outlin
 <p><label class="cr-chk"><input type="checkbox" id="cr-privasi" required> Saya telah membaca ketentuan data pemohon dan setuju OSC menghubungi saya untuk menindaklanjuti permohonan ini. *</label></p>
 <p><label class="cr-chk"><input type="checkbox" id="cr-teruskan"> Saya setuju data permohonan ini diteruskan ke lembaga diklat resmi yang relevan untuk pendaftaran (opsional).</label></p>
 <p id="cr-error" class="cr-err" role="alert" aria-live="assertive"></p>
-<button type="submit" class="btn" style="border:0;cursor:pointer;font:inherit;font-weight:600">Kirim permohonan via email</button>
-<p class="note" style="margin-top:10px">Tombol ini membuka aplikasi email Anda, bukan mengirim otomatis. Bila email tidak terbuka, kirim ringkasan ke recruitment@osc-crew.com.</p>
+<button type="submit" class="btn" style="border:0;cursor:pointer;font:inherit;font-weight:600">Siapkan draf email (belum terkirim)</button>
+<p class="note" style="margin-top:10px">Tombol ini hanya menyiapkan draf. Anda yang mengirimnya dari aplikasi email ke recruitment@osc-crew.com; OSC baru menerima permohonan setelah email Anda terkirim.</p>
 </form>
+<div id="cr-draft" hidden data-mh-skip>
+<h3 id="cr-dh" tabindex="-1">Draf email disiapkan — belum terkirim</h3>
+<p class="note">Langkah terakhir: buka aplikasi email lalu tekan Kirim ke <strong>recruitment@osc-crew.com</strong>. Tidak ada aplikasi email atau draf tidak muncul? Salin draf di bawah dan kirim dari email apa pun. Jangan lampirkan dokumen atau nomor identitas.</p>
+<textarea id="cr-text" readonly rows="9" style="width:100%;font:inherit" aria-label="Draf email permohonan sertifikasi"></textarea>
+<div class="btns" style="margin-top:10px"><a id="cr-open" class="btn" href="#">Buka aplikasi email</a> <button id="cr-copy" type="button" class="btn o" style="cursor:pointer;font:inherit;font-weight:600">Salin draf</button> <button id="cr-edit" type="button" class="btn o" style="cursor:pointer;font:inherit;font-weight:600">Ubah isian</button></div>
+<p id="cr-copyok" class="note" role="status" aria-live="polite"></p>
+</div>
 <noscript><p class="notice">Formulir memerlukan JavaScript. Untuk pertanyaan umum tentang sertifikasi, kirim email ke <a href="mailto:recruitment@osc-crew.com?subject=Pertanyaan%20Sertifikasi">recruitment@osc-crew.com</a> tanpa data pribadi atau dokumen; tim OSC akan memandu langkah berikutnya.</p></noscript>
 </div><div class="cert-scroll" tabindex="0" role="region" aria-label="Simulasi tabel persiapan — data fiktif"><table class="cert-table"><caption>Simulasi tabel persiapan — data fiktif</caption><thead><tr><th scope="col">Baris</th><th scope="col">Kelompok</th><th scope="col">Sertifikat</th><th scope="col">Kebutuhan</th><th scope="col">Tenggat</th><th scope="col">Lokasi</th><th scope="col">Lembaga</th></tr></thead><tbody><tr><th scope="row">01</th><td>COC</td><td>ANT/ATT</td><td>Revalidasi</td><td>2027-03-31</td><td>Balikpapan</td><td>Belum memilih</td></tr>
 <tr><th scope="row">02</th><td>COE</td><td>Endorsement</td><td>Pembaruan</td><td>2027-04-30</td><td>Jakarta</td><td>Konfirmasi</td></tr>
@@ -406,8 +413,17 @@ ff.forEach(function(x){var el=$(x[0]);if(bad(el.value)){if(err.indexOf('hapus no
 if(err.length){$('cr-error').textContent='Periksa: '+err.join(', ')+'.';if(first)first.focus();return}
 var L=['PERMOHONAN PENGAJUAN SERTIFIKASI – osc-crew.com','','Nama: '+$('cr-nama').value.trim(),'WhatsApp: '+wa,'Email: '+em.value.trim(),'Domisili: '+$('cr-kota').value.trim(),'Jenis permohonan: '+$('cr-jenis').value,'Sertifikat: '+certs.join(', '),'Kedaluwarsa sertifikat lama: '+($('cr-exp').value||'-'),'Perkiraan mulai: '+$('cr-mulai').value,'Pengaju: '+$('cr-pengaju').value+(isCo&&$('cr-perusahaan').value.trim()?' ('+$('cr-perusahaan').value.trim()+')':''),'','Persetujuan ketentuan data: Ya. Setuju diteruskan ke lembaga diklat: '+($('cr-teruskan').checked?'Ya':'Tidak')+'. Tanpa lampiran dokumen.'];
 var href;try{href='mailto:recruitment@osc-crew.com?subject='+encodeURIComponent('Permohonan Sertifikasi – osc-crew.com')+'&body='+encodeURIComponent(L.join('\n'))}catch(x){$('cr-error').textContent='Isian berisi karakter yang tidak valid. Periksa kembali isian Anda, lalu coba lagi.';$('cr-nama').focus();return}
-if(href.length>MAX){$('cr-error').textContent='Isian terlalu panjang untuk email otomatis. Persingkat nama perusahaan atau sertifikat lainnya, lalu coba lagi.';$('cr-lain').value&&lainOn?$('cr-lain').focus():$('cr-nama').focus();return}
-$('cr-error').textContent='';location.href=href;});
+var subj='Permohonan Sertifikasi – osc-crew.com',txt=L.join('\n'),panjang=href.length>MAX;
+if(panjang)href='mailto:recruitment@osc-crew.com?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent('(Tempel draf yang sudah disalin di sini.)');
+$('cr-error').textContent='';$('cr-text').value='Kepada: recruitment@osc-crew.com\nSubjek: '+subj+'\n\n'+txt;$('cr-open').setAttribute('href',href);$('cr-copyok').textContent=panjang?'Draf panjang: salin dulu, lalu tempel di badan email.':'';
+$('cr-draft').hidden=false;$('cr-dh').focus();});
+$('cr-copy').addEventListener('click',function(){var ta=$('cr-text'),ok=false,done=function(v){$('cr-copyok').textContent=v?'Draf disalin. Tempel di email baru ke recruitment@osc-crew.com lalu kirim. Terkirim dari email Anda belum berarti sudah diterima dan diverifikasi OSC.':'Tidak bisa menyalin otomatis — pilih teks draf lalu salin manual.'};ta.select();if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(ta.value).then(function(){done(true)},function(){try{ok=document.execCommand('copy')}catch(x){}done(ok)})}else{try{ok=document.execCommand('copy')}catch(x){}done(ok)}});
+$('cr-edit').addEventListener('click',function(){$('cr-draft').hidden=true;$('cr-text').value='';$('cr-open').setAttribute('href','#');$('cr-nama').focus()});
+f.addEventListener('input',function(){if(!$('cr-draft').hidden){$('cr-draft').hidden=true;$('cr-text').value='';$('cr-open').setAttribute('href','#')}});
+// r3 (Dot #8272919078): draf berisi data pribadi tidak boleh bertahan saat halaman ditinggalkan/kembali (pagehide, back, BFCache) dan tidak boleh terkirim keliru
+function wipeDraft(){$('cr-draft').hidden=true;$('cr-text').value='';$('cr-open').setAttribute('href','#');$('cr-copyok').textContent=''}
+window.addEventListener('pagehide',wipeDraft);window.addEventListener('pageshow',function(e){if(e.persisted)wipeDraft()});
+$('cr-open').addEventListener('click',function(e){if(this.getAttribute('href')==='#'||$('cr-draft').hidden){e.preventDefault()}});
 f.hidden=false;
 })();
 </script>
