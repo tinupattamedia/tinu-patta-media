@@ -1386,5 +1386,82 @@ function wireAdminCrewTools(c, principals) {
     catch (x) { $('#a_im').textContent = ' ' + errText(x); } });
 }
 </script>
+<script>
+/* PORTAL-ADMIN-SEARCH-01 r2 (permintaan Direktur 1 Jan 2027; REVISE DIGITAL #8271184644 + Dot #8271827122): nomor urut + pencarian di setiap tabel Dasbor Admin.
+   Hanya tampilan di browser admin: tanpa baca/tulis Firestore tambahan, tanpa penyimpanan, tanpa jaringan.
+   r2: pilihan status yang dikembalikan kode portal (simpan ditolak -> s.value = prev, tanpa event change) dihitung ulang lewat perubahan atribut select (disabled/style/title), tanpa memicu tulis.
+   Indeks cari = teks data baris + teks pilihan TERPILIH saja (tanpa nomor urut, tanpa opsi yang tidak dipilih); kata kunci per tab+tabel, dihapus saat keluar/ganti akun. */
+(function () {
+  'use strict';
+  var L = { id: { no: 'No', ph: 'Cari nama, email, telepon…', of: 'dari', none: 'Tidak ada yang cocok.', lbl: 'Cari di tabel ini' },
+            en: { no: 'No', ph: 'Search name, email, phone…', of: 'of', none: 'No matches.', lbl: 'Search this table' } };
+  var q = {}, who = null;
+  function tx() { return (document.documentElement.lang || 'id').indexOf('en') === 0 ? L.en : L.id; }
+  function tab() { var b = document.querySelector('.tabs [aria-selected="true"]'); return b ? b.getAttribute('data-tab') || '' : ''; }
+  function norm(s) { return String(s || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); }
+  function rowsOf(tb) { var b = tb.tBodies[0]; return b ? Array.prototype.filter.call(b.rows, function (r) { return r.parentNode === b; }) : []; }
+  function textOf(n) {                                     // teks terlihat; <select> -> hanya opsi terpilih; <option> lain diabaikan
+    if (n.nodeType === 3) return n.nodeValue;
+    if (n.nodeType !== 1) return '';
+    if (n.tagName === 'SELECT') { var o = n.options[n.selectedIndex]; return o ? ' ' + o.text + ' ' : ''; }
+    if (n.tagName === 'OPTION' || n.tagName === 'SCRIPT' || n.tagName === 'STYLE') return '';
+    var t = ''; for (var c = n.firstChild; c; c = c.nextSibling) t += textOf(c); return ' ' + t + ' ';
+  }
+  function rowText(r) { var t = ''; Array.prototype.forEach.call(r.cells, function (c) { if (!c.classList.contains('adm-no')) t += textOf(c); }); return norm(t); }
+  function apply(tb, bar) {
+    var key = norm(q[bar._k] || ''), rows = rowsOf(tb), shown = 0;
+    rows.forEach(function (r) {
+      var hit = !key || rowText(r).indexOf(key) >= 0;
+      r.hidden = !hit; if (hit) { shown++; var c = r.cells[0]; if (c && c.classList.contains('adm-no')) c.textContent = String(shown); }
+    });
+    bar._cnt.textContent = shown + ' ' + tx().of + ' ' + rows.length;
+    bar._none.hidden = shown !== 0 || rows.length === 0;
+  }
+  function eligible(p) { return Array.prototype.filter.call(p.querySelectorAll('table'), function (t) { return !t.parentNode.closest('td,th') && t.tHead && t.tBodies.length; }); }
+  function enhance(tb, idx) {
+    if (tb.getAttribute('data-adm') === '1') return;
+    tb.setAttribute('data-adm', '1');
+    var hr = tb.tHead.rows[0]; if (!hr) return;
+    var th = document.createElement('th'); th.className = 'adm-no'; th.scope = 'col'; th.textContent = tx().no; th.style.width = '44px'; hr.insertBefore(th, hr.firstChild);
+    rowsOf(tb).forEach(function (r) { var td = document.createElement('td'); td.className = 'adm-no'; td.style.color = '#5a6785'; td.style.fontVariantNumeric = 'tabular-nums'; r.insertBefore(td, r.firstChild); });
+    var bar = document.createElement('div'); bar.className = 'adm-bar'; bar._k = tab() + ':' + idx; bar._tb = tb; tb._admBar = bar;
+    bar.style.cssText = 'display:flex;flex-wrap:nowrap;gap:10px;align-items:center;justify-content:flex-end;margin:0 0 10px;min-width:0;flex:1 1 260px';
+    var inp = document.createElement('input'); inp.type = 'search'; inp.className = 'adm-q'; inp.autocomplete = 'off'; inp.spellcheck = false; inp.maxLength = 80;
+    inp.placeholder = tx().ph; inp.setAttribute('aria-label', tx().lbl);
+    inp.style.cssText = 'width:100%;min-width:0;max-width:320px;height:auto;margin:0;flex:1 1 200px;font:15px Inter,sans-serif;padding:9px 12px;border:1px solid #c7d0e2;border-radius:9px';
+    inp.value = q[bar._k] || '';
+    var cnt = document.createElement('span'); cnt.className = 'muted adm-cnt'; cnt.setAttribute('aria-live', 'polite'); cnt.style.whiteSpace = 'nowrap';
+    var none = document.createElement('p'); none.className = 'muted adm-none'; none.hidden = true; none.textContent = tx().none; none.style.cssText = 'text-align:right;margin:0 0 8px';
+    bar.appendChild(cnt); bar.appendChild(inp); bar._cnt = cnt; bar._none = none;
+    inp.addEventListener('input', function () { q[bar._k] = inp.value; apply(tb, bar); });
+    tb.addEventListener('change', function (e) { if (e.target && e.target.tagName === 'SELECT') apply(tb, bar); });   // status diganti -> hasil dihitung ulang
+    var host = tb.closest('.scroll') || tb, pane = tb.closest('#pane'), filt = pane && pane.querySelector(':scope > .row');
+    if (filt && eligible(pane).length === 1) { bar.style.marginLeft = 'auto'; bar.style.marginBottom = '0'; filt.appendChild(bar); }
+    else host.parentNode.insertBefore(bar, host);
+    host.parentNode.insertBefore(none, host);
+    apply(tb, bar);
+  }
+  function scan() {
+    var p = document.getElementById('pane');
+    if (!p) { q = {}; who = null; return; }                 // keluar dari dasbor admin / logout -> kata kunci dihapus
+    var h = document.querySelector('#app .hero p'), w = h ? h.textContent : '';
+    if (who !== null && w !== who) q = {};                   // ganti akun -> kata kunci dihapus
+    who = w;
+    Array.prototype.forEach.call(p.querySelectorAll('.adm-bar'), function (b) { if (!b._tb || !b._tb.isConnected) b.remove(); });   // tabel diganti (mis. filter kosong) -> bar basi dihapus
+    Array.prototype.forEach.call(p.querySelectorAll('.adm-none'), function (n) { var nx = n.nextElementSibling; if (!nx || !(nx.matches('table,.scroll'))) n.remove(); });
+    eligible(p).forEach(function (t, i) { enhance(t, i); });
+  }
+  function onMut(recs) {
+    var touched = [];
+    recs.forEach(function (r) {                              // select di tabel yang sudah ditingkatkan berubah status (mis. dikembalikan setelah gagal simpan)
+      if (r.type === 'attributes' && r.target.tagName === 'SELECT') { var t = r.target.closest('table[data-adm="1"]'); if (t && t._admBar && touched.indexOf(t) < 0) touched.push(t); }
+    });
+    scan();
+    touched.forEach(function (t) { if (t.isConnected && t._admBar && t._admBar.isConnected) apply(t, t._admBar); });
+  }
+  function start() { scan(); new MutationObserver(onMut).observe(document.getElementById('app') || document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'style', 'title'] }); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
 </body>
 </html>
