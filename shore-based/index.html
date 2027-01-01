@@ -238,5 +238,6 @@ try { L = localStorage.getItem('osc-lang') || ''; } catch (e) {}
 if (L !== 'id' && L !== 'en') L = /^id\b/i.test(navigator.language || '') ? 'id' : 'en';
 if (L === 'en') setLang('en');
 </script>
+<script src="/intake-fallback.js?v=20270101" defer></script>
 </body>
 </html>
