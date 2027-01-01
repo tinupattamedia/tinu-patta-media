@@ -29,9 +29,10 @@ export function wireTrainAuth({ A, F, auth, db, D, H, UI, onState }) {
     if (key !== null && !key.startsWith(u.uid + '|')) { key = null; UI.signOut(); }   // ganti pengguna: cabut adaptor lama SEBELUM await
     const live = () => !disposed && my === gen && auth.currentUser === u;             // hasil usang / sesudah stop dibuang
     const had = key !== null;
-    if (had) suspend();                                                                // (4) jendela token tertunda: peran belum terverifikasi -> cabut dulu
+    if (had) { suspend(); if (typeof UI.suspendSession === 'function') UI.suspendSession(); }   // (4) jendela token tertunda: peran + kirim dicabut dulu (isian dipertahankan)
     u.getIdTokenResult().then(async t => {
       if (!live()) return;
+      if (t.claims.email_verified !== true) { key = null; UI.signOut(); st({ signedIn: false, why: 'UNVERIFIED' }); return; }   // RETURN-01 r2: tanpa klaim terverifikasi -> tanpa adaptor/probe (juga saat dingin)
       const k = claimKey(u.uid, t.claims), same = had && k === key;                  // (1)+(4) klaim berubah: tetap tercabut sampai sesi baru
       const api = same ? null : D.makeTrainApi(F, db, { uid: u.uid }, H);
       let admin = false;
