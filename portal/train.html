@@ -119,7 +119,7 @@ const A=window.OSC_TRAIN||{}, GEO_V='wilayah-id-v1@09e318c78ea7cd7b'; let geo=[]
 // r2 (REVISE Dot #8216756473): pagar sesi/tampilan. epoch = sesi auth; formSeq = versi formulir; seq[box] = versi daftar.
 // Setiap aksi async menangkap epoch/versi di awal dan diperiksa setelah SETIAP await sebelum render/pesan/reset/aksi lanjutan.
 let api=A.api||null, isAdmin=A.isAdmin===true, epoch=0, formSeq=0, busy=false; const seq={mine:0,queue:0,closed:0};
-let lang=(A.lang==='en')?'en':'id', editing=null;
+let lang=(function(){try{const q=new URLSearchParams(location.search).get('lang');if(q==='en'||q==='id')return q;const s=localStorage.getItem('osc-lang');if(s==='en'||s==='id')return s}catch(e){}return (A.lang==='en')?'en':'id'})(), editing=null;
 const live=e=>e===epoch&&!!api;
 const $=id=>document.getElementById(id), t=k=>T[lang][k];
 function el(tag,attrs,text){const e=document.createElement(tag);for(const k in (attrs||{}))e.setAttribute(k,attrs[k]);if(text!=null)e.textContent=text;return e}
@@ -226,7 +226,7 @@ async function refAct(b,fn,okText){if(!api||!isAdmin)return;const e=epoch,n=seq.
   if(!live(e)||cur!==api||!isAdmin||n!==seq.closed)return;msg(r&&r.ok?okText(r):emsg(r||{}),r&&r.ok?'good':'bad');checkRef()}
 $('b-ref').addEventListener('click',checkRef);
 $('f-ref').addEventListener('input',()=>{seq.closed++;$('closed').replaceChildren()});
-document.querySelectorAll('#langs button').forEach(b=>b.addEventListener('click',()=>{lang=b.dataset.lang;applyLang()}));
+document.querySelectorAll('#langs button').forEach(b=>b.addEventListener('click',()=>{lang=b.dataset.lang;try{localStorage.setItem('osc-lang',lang)}catch(e){}applyLang()}));
 applyLang();
 })();
 </script>
