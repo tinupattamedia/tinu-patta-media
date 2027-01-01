@@ -790,7 +790,8 @@ async function jobLookup(id) {
       seen.add(row.id);
       if (row.id === id) j = row;
     }
-    if (!j || !exactDate(j.valid_through) || j.valid_through < today || j.kind !== 'laut') return null;
+    const nowDay = wita(); // FAJ-STALE-TAB-01: hitung ulang setelah fetch/JSON yang ditunggu
+    if (!j || !exactDate(j.valid_through) || !exactDate(nowDay) || j.valid_through < today || j.valid_through < nowDay || j.kind !== 'laut') return null;
     if (typeof j.title_id !== 'string' || !j.title_id.trim() || typeof j.title_en !== 'string' || !j.title_en.trim()) return null;
     // Current legacy active-only manifest omits these fields; if supplied, deny any non-affirmative state.
     const has = key => Object.prototype.hasOwnProperty.call(j, key);
@@ -801,24 +802,44 @@ async function jobLookup(id) {
 }
 function jobNotice(html) { const a = $('#app'); if (!a) return; const d = document.createElement('div'); d.className = 'card'; d.id = 'jobapply'; d.innerHTML = html; a.insertBefore(d, a.children[1] || null); }
 async function wireJobOther() { if (!JOB_REQ) return; jobNotice(`<h2>${t('jobTitle')}</h2><div class="msg info">${esc(t('jobCrewOnly').replace('{job}', JOB_REQ))}</div>`); jobClear(); }
+let JOB_WIRE = 0; // FAJ-STALE-TAB-01 r2: token per render; wire terbaru menang
 async function wireJobCrew(uid, c) {
+  // FAJ-STALE-TAB-01 r2: terikat sesi (uid + AUTH_GEN) + token render + jangkar #app (ditangkap sebelum await pertama); callback basi gagal-tertutup sebelum tulis DOM/sesi/permintaan.
+  const gen = AUTH_GEN, tok = ++JOB_WIRE, app = $('#app'), anchor = app && app.firstElementChild;
+  const same = () => !!(USER && USER.uid === uid && AUTH_GEN === gen && JOB_WIRE === tok && anchor && anchor.isConnected && anchor.parentNode === $('#app'));
   let mine = (c.appliedJobs||[]).filter(x => JOB_RE.test(x)); try { (await getDocs(collection(db,'crews',uid,'apps'))).docs.forEach(d => { if (JOB_RE.test(d.id) && !mine.includes(d.id)) mine.push(d.id); }); } catch (x) {}
+  if (!same()) return;
   const listHtml = () => mine.length ? `<p class="muted" style="margin-top:10px">${t('jobMine')}: ${mine.map(esc).join(', ')}</p>` : '';
   if (!JOB_REQ) { if (mine.length) jobNotice(`<h2>${t('jobTitle')}</h2>${listHtml()}`); return; }
   const id = JOB_REQ, j = await jobLookup(id);
+  if (!same()) return;
   if (!j) { jobNotice(`<h2>${t('jobTitle')}</h2><div class="msg info">${esc(t('jobGone').replace('{job}', id))}</div><p style="margin-top:10px"><a class="btn small line" href="${LANG==='en'?'/en/find-a-job/':'/cari-kerja/'}">${t('jobSeeAll')}</a></p>${listHtml()}`); jobClear(); return; }
   const title = LANG==='en' ? j.title_en : j.title_id, lbl = id + ' — ' + title;
   const already = () => { $('#jobapply').innerHTML = `<h2>${t('jobTitle')}</h2><div class="msg ok">${esc(t('jobAlready').replace('{job}', lbl))}</div>${listHtml()}`; };
   if (mine.includes(id)) { jobNotice(''); already(); jobClear(); return; }
   jobNotice(`<h2>${t('jobTitle')}</h2><p class="muted">${t('jobFor')}:</p><p style="font-weight:700;font-size:18px;margin:6px 0">${esc(lbl)}</p><p class="muted">${t('jobApplyBy')} ${esc(j.valid_through)} · ${t('jobNoFee')}</p><div id="jam"></div><button class="btn gold" type="button" id="jab" style="margin-top:10px">${t('jobApply')}</button>${listHtml()}`);
-  $('#jab').addEventListener('click', async e => { const b = e.currentTarget; if (b.disabled) return; b.disabled = true;
-    try { const k = await jobLookup(id); if (!k) { note($('#jam'),'err',t('jobGone').replace('{job}', id)); jobClear(); return; }
+  // FAJ-STALE-TAB-01: tab basi melewati 00.00 WITA -> kartu ditutup tanpa tulis; request.time server tetap otoritatif.
+  const card = $('#jobapply'), live = () => same() && !!card && card.isConnected && $('#jobapply') === card;
+  const jobOpen = () => { const n = wita(); return /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(n) && j.valid_through >= n; };
+  let busy = false, fin = false, tmr = 0;
+  const onVis = () => { if (document.visibilityState === 'visible') recheck(); };
+  const stop = () => { fin = true; clearTimeout(tmr); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('pageshow', recheck); };
+  const goneHtml = () => `<h2>${t('jobTitle')}</h2><div class="msg info">${esc(t('jobGone').replace('{job}', id))}</div><p style="margin-top:10px"><a class="btn small line" href="${LANG==='en'?'/en/find-a-job/':'/cari-kerja/'}">${t('jobSeeAll')}</a></p>${listHtml()}`;
+  const expire = () => { if (fin) return true; if (!live()) { stop(); return true; } if (busy || jobOpen()) return false; stop(); jobClear(); card.innerHTML = goneHtml(); return true; };
+  const arm = () => { clearTimeout(tmr); if (fin) return; const ms = Date.parse(j.valid_through + 'T16:00:00.000Z') - Date.now();
+    tmr = setTimeout(() => { if (!expire()) arm(); }, Math.max(250, Math.min(Number.isFinite(ms) ? ms + 250 : 60000, 3600e3))); };
+  function recheck() { if (!expire()) arm(); }
+  document.addEventListener('visibilitychange', onVis); window.addEventListener('pageshow', recheck); arm();
+  $('#jab').addEventListener('click', async e => { const b = e.currentTarget; if (b.disabled || fin) return; if (!live()) { stop(); return; } if (!jobOpen()) { expire(); return; } b.disabled = true; busy = true;
+    try { const k = await jobLookup(id); if (!live()) { stop(); return; } if (!k) { stop(); note($('#jam'),'err',t('jobGone').replace('{job}', id)); jobClear(); return; }
       // Dokumen per lowongan: hanya bisa dibuat sekali (aturan menolak tulis ulang), jadi notifikasi dikirim hanya untuk lamaran baru.
       try { await setDoc(doc(db,'crews',uid,'apps',id), { job: id, createdAt: serverTimestamp() }); }
-      catch (x) { let ex = false; try { ex = (await getDoc(doc(db,'crews',uid,'apps',id))).exists(); } catch (y) {} if (ex) { if (!mine.includes(id)) mine.push(id); already(); jobClear(); return; } throw x; }
-      notify('crew_apply', { job: id }); mine.push(id); jobClear();
+      catch (x) { if (!live()) { stop(); return; } let ex = false; try { ex = (await getDoc(doc(db,'crews',uid,'apps',id))).exists(); } catch (y) {} if (!live()) { stop(); return; } if (ex) { stop(); if (!mine.includes(id)) mine.push(id); already(); jobClear(); return; } throw x; }
+      if (!live()) { stop(); return; }
+      stop(); notify('crew_apply', { job: id }); mine.push(id); jobClear();
       $('#jobapply').innerHTML = `<h2>${t('jobTitle')}</h2><div class="msg ok">${esc(t('jobDone').replace('{job}', lbl))}</div>${listHtml()}`;
-    } catch (x) { b.disabled = false; note($('#jam'),'err',errText(x)); } });
+    } catch (x) { if (!live()) { stop(); return; } if (!jobOpen()) { stop(); b.disabled = true; note($('#jam'),'err',t('jobGone').replace('{job}', id)); jobClear(); return; }
+      b.disabled = false; note($('#jam'),'err',errText(x)); } finally { busy = false; } });
 }
 
 /* ---------------- FLEET-01: register tenggat dokumen armada (milik principal sendiri) ---------------- */
