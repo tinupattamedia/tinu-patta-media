@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Pendaftar MPN — Admin OSC</title>
+<style>
+.stale{opacity:.55}.stale::after{content:" (mungkin usang)";font-size:.85em}
+:root{--ink:#0b2540;--mut:#4a5a6a;--line:#c9d3dd;--acc:#0b5cad;--bad:#a4161a;--ok:#1b6b3a;--bg:#f6f8fa}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+main{max-width:1000px;margin:0 auto;padding:1rem;display:grid;gap:1rem}section{background:#fff;border:1px solid var(--line);border-radius:8px;padding:1rem}
+h1{font-size:1.25rem;margin:0}button,select,input{min-height:44px;font:inherit}button{padding:.4rem .9rem;border-radius:6px;border:1px solid var(--acc);background:#fff;color:var(--acc);cursor:pointer}
+button[aria-pressed=true]{background:var(--acc);color:#fff}button:disabled{opacity:.6}:focus-visible{outline:3px solid #f4a300;outline-offset:2px}
+.tabs{display:flex;flex-wrap:wrap;gap:.4rem}.note{color:var(--mut);font-size:.9rem}#msg{min-height:1.5rem;font-weight:600}#msg.bad{color:var(--bad)}#msg.good{color:var(--ok)}
+ul.q{list-style:none;padding:0;margin:0;display:grid;gap:.5rem}ul.q li{border:1px solid var(--line);border-radius:6px;padding:.6rem;overflow-wrap:anywhere}
+.acts{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.4rem}[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>Pendaftar MPN (antrean admin)</h1>
+  <p class="note">Hanya admin OSC. Pendaftar ≠ prospek ≠ mitra aktif. Konversi hanya membuat prospek (verifiedChannel=false); status naik tetap tunduk MPN-GATE-01. Tanpa ekspor, tanpa notifikasi eksternal.</p>
+  <div id="msg" role="status" aria-live="polite"></div>
+  <section aria-labelledby="cH"><h2 id="cH" style="font-size:1.05rem;margin:0 0 .4rem">Hitungan</h2>
+    <p id="cnt" class="note">Memuat…</p><button type="button" id="rc">Muat ulang hitungan</button></section>
+  <section aria-labelledby="qH"><h2 id="qH" style="font-size:1.05rem;margin:0 0 .4rem">Antrean</h2>
+    <div class="tabs" role="group" aria-label="Filter status" id="tabs"></div>
+    <ul class="q" id="list" aria-live="polite"></ul><button type="button" id="more" hidden>Muat berikutnya</button></section>
+  <section id="rpanel" aria-labelledby="rH" hidden><h2 id="rH" style="font-size:1.05rem;margin:0 0 .4rem">Permintaan hak subjek data (SOP r3)</h2>
+    <p class="note">Catat permintaan yang DITERIMA lewat kanal resmi (WhatsApp resmi OSC). Modul ini hanya mencatat log &amp; status tahan/buka; tidak mengirim pemberitahuan dan tidak menghapus data. Waktu pemberitahuan = waktu nyata dari bukti manual (atestasi).</p>
+    <fieldset><legend>1. Buka kasus</legend>
+      <label>UID pemohon <input id="rsubj" size="30" autocomplete="off"></label> <label>Ref generasi <input id="rrid" size="20" autocomplete="off"></label>
+      <label>Jenis <select id="rkind"><option value="access">Akses</option><option value="rectify">Perbaikan</option><option value="restrict">Pembatasan</option><option value="object">Keberatan</option><option value="erase">Penghapusan</option><option value="withdraw_consent">Tarik persetujuan</option></select></label>
+      <label>Diterima (waktu asli) <input id="rrcv" type="datetime-local" step="1"></label> <button type="button" id="ropen">Buka kasus</button></fieldset>
+    <fieldset><legend>2. Tahap kasus</legend>
+      <label>ID kasus <input id="rcase" size="22" autocomplete="off"></label>
+      <label>Tahap <select id="rstage"><option value="actioned">Ditindaklanjuti</option><option>p1</option><option>p2</option><option>p3</option><option>p4</option><option>p5</option><option>p6</option><option>p7</option><option>p8</option><option>p9</option><option value="completed">Selesai</option><option value="released">Rilis penahanan</option></select></label>
+      <label>Hasil/alasan <input id="rres" size="22" placeholder="done | core_absent | refused_unverified | alasan rilis"></label>
+      <label>Tahap terakhir di layar (pv) <input id="rpv" size="10" placeholder="actioned / pN"></label>
+      <label>Waktu pemberitahuan nyata <input id="rntf" type="datetime-local" step="1"></label>
+      <label><input type="checkbox" id="ratt"> Ada bukti manual pemberitahuan</label>
+      <label>Bukti hapus <input id="rev" size="22" placeholder="copies_verified_absent (erase)"></label>
+      <button type="button" id="radv">Catat tahap</button></fieldset>
+    <p id="rmsg" role="status" aria-live="polite" class="note"></p></section>
+</main>
+<script>
+(() => {
+const ST = [['pending','Menunggu'],['reviewing','Ditinjau'],['rejected','Ditolak'],['converted','Dikonversi (prospek)'],['withdrawn','Ditarik'],['closed','Ditutup (90 hari)']];   // RC-FINAL r1: + closed
+const RS = [['incomplete','Data tidak lengkap'],['duplicate','Duplikat'],['out_of_scope','Di luar lingkup'],['unverifiable','Tidak dapat diverifikasi']];
+const $ = s => document.querySelector(s), esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let MODE = 'live', MUT = 0, SEQ = 0, PSEQ = -1;   // wire r1 (Dot #8288175138): MUT = mutasi berjalan; SEQ naik tiap mutasi selesai; PSEQ = SEQ saat baca tampil DIMULAI; keputusan hanya sesudah baca yang dimulai SESUDAH mutasi terakhir selesai
+let TAB = 'pending', GEN = 0, CUR = null, ROWS = [], TOK = null, POK = false, COK = false, CERR = false, SMSG = false;   // r3: CERR = hitungan generasi ini gagal (tanda usang tak tergantung urutan); SMSG = pesan yang tampil adalah pesan basi/ditolak/usang   // r2: keputusan aktif hanya bila halaman DAN hitungan generasi ini OK
+const mark = () => document.querySelectorAll('#list li[data-id]').forEach(li => li.classList.toggle('stale', CERR || !POK));
+const keyOk = (upt, k) => typeof upt === 'string' && upt !== 'OTHER' && /^[A-Za-z0-9]{2,6}$/.test(upt) && typeof k === 'string' && k.startsWith(upt + '__') && /^[a-z0-9-]{2,80}$/.test(k.slice(upt.length + 2));   // wire r1 (DIGITAL #8287992975): prefiks = UPT baris persis (juga 'sor'), sama dgn API/rules
+const rowOf = li => ROWS.find(y => y.id === li.dataset.id);
+const gate = () => { rgate(); const on = POK && COK && !TOK && MUT === 0 && PSEQ === SEQ && MODE === 'live'; if (POK && COK && SMSG) { SMSG = false; $('#msg').textContent = ''; $('#msg').className = ''; }   // r3: kedua baca segar OK -> pesan basi dihapus (hasil tindakan tetap)
+  document.querySelectorAll('#list button[data-a]').forEach(b => { b.disabled = !on || (b.dataset.a === 'convert' && !b.closest('li').querySelector('[data-ack]').checked) || (b.dataset.a === 'convert' && !keyOk((rowOf(b.closest('li')) || {}).upt, b.closest('li').querySelector('[data-k]').value.trim())); }); };
+const kill = m => { GEN++; TOK = null; POK = COK = false; wipe(); say(m); SMSG = true; };   // r2: sesi basi / ditolak -> semua data + tindakan sesi lama dibuang, tanpa tindakan SDK lanjutan
+const rwipe = () => { RGEN = (typeof RGEN === 'number' ? RGEN : 0) + 1; RCASE = null; RKEY = ''; RBUSY = false;   // RC-FINAL r3 (Dot #8297130758 #1): panel hak dikosongkan + hasil async lama dibuang
+  ['#rsubj','#rrid','#rrcv','#rcase','#rres','#rpv','#rntf','#rev'].forEach(q => { const e = $(q); if (e) e.value = ''; }); const k = $('#rkind'); if (k) k.selectedIndex = 0; const st = $('#rstage'); if (st) st.selectedIndex = 0; const a = $('#ratt'); if (a) a.checked = false; const m = $('#rmsg'); if (m) m.textContent = ''; };
+const rgate = () => { const on = MODE === 'live' && POK && COK; const p = $('#rpanel'); if (p) { p.hidden = !on; p.querySelectorAll('input,select,button').forEach(e => e.disabled = !on); } };   // r3: panel hanya untuk sesi admin yang sudah terbaca OK
+const wipe = () => { POK = COK = false; CUR = null; ROWS = []; $('#list').innerHTML = ''; $('#more').hidden = true; $('#cnt').textContent = ''; rwipe(); rgate(); };   // r1: sesi berganti -> data sesi lama disembunyikan
+const say = (m, good) => { $('#msg').textContent = m; $('#msg').className = good ? 'good' : 'bad'; };
+const slug = s => String(s).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
+function tabs() { $('#tabs').innerHTML = ST.map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${k === TAB}">${l}</button>`).join('');
+  document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { TAB = b.dataset.k; tabs(); load(true); }); }
+async function counts() { const g = GEN, api = window.OSC_MPN_ADMIN; if (!api) return; COK = false; CERR = false; gate(); $('#cnt').textContent = 'Memuat…';
+  const r = await api.counts(); if (g !== GEN) return;
+  if (r.code === 'NO_AUTH') return kill('Belum masuk sebagai admin atau sesi belum siap; data disembunyikan. Masuk lewat Portal.');
+  if (r.code === 'STALE') return kill('Sesi berubah; data lama disembunyikan. Memuat ulang setelah sesi siap.');
+  if (r.code === 'DENIED') return kill('Akses ditolak. Data disembunyikan.');
+  CERR = r.code !== 'OK'; if (CERR) { say('Data mungkin usang (hitungan gagal dibaca); keputusan dinonaktifkan sampai dimuat ulang.'); SMSG = true; }
+  COK = r.code === 'OK'; mark(); gate();
+  if (r.code === 'OK') $('#cnt').textContent = ST.map(([k, l]) => `${l}: ${r[k]}`).join(' · ') + ` · Total: ${r.total}` + (r.unknown ? ` · Status tak dikenal: ${r.unknown}` : '') + ` — dibaca ${r.at}–${r.end} (berurutan, bukan satu snapshot)`;
+  else $('#cnt').textContent = r.code === 'INCONSISTENT' ? 'Hitungan berubah selama dibaca; angka ditahan. Muat ulang.' : r.code === 'STALE' ? '' : 'Hitungan gagal dimuat (bukan nol).'; }
+function row(x) { const ofc = x.upt === 'OTHER' ? `Tidak tercantum: ${esc(x.uptOther)} (sumber: ${esc(x.uptSrc)}, tinjauan saja)` : esc(x.upt);
+  const a = []; if (x.status === 'pending') a.push(`<button type="button" data-a="review">Tinjau</button>`);
+  if (['pending','reviewing'].includes(x.status)) a.push(`<label>Alasan <select data-r>${RS.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label><button type="button" data-a="reject">Tolak</button>`);
+  if (x.status === 'reviewing' && x.upt !== 'OTHER') a.push(`<label>Kunci identitas <input data-k value="" placeholder="${esc(x.upt + '__' + slug(x.name))}" size="28"></label><button type="button" data-sg="${esc(x.upt + '__' + slug(x.name))}">Isi saran</button><label><input type="checkbox" data-ack> Identitas usaha, lingkup layanan &amp; kemungkinan duplikat sudah saya tinjau</label><button type="button" data-a="convert" disabled>Konversi ke prospek</button>`);   // r2: saran TIDAK otomatis dipakai
+  if (['pending','reviewing'].includes(x.status)) a.push(`<button type="button" data-a="close" title="Hanya sah bila tidak ada aktivitas ≥90 hari sejak pembaruan terakhir (ditegakkan server)">Tutup: tidak aktif 90 hari</button>`);   // RC-FINAL r1
+  a.push(`<button type="button" data-rt="1">Catat permintaan hak subjek…</button>`);   // RC-FINAL r1: isi panel hak (tanpa tulis)
+  return `<li data-id="${esc(x.id)}"><b>${esc(x.name)}</b> · ${ofc} · ${esc((x.services || []).join(', '))}<br><span class="note">Ref ${esc(x.rid)} · rev ${esc(x.rev)} · ${esc(x.status)}</span><div class="acts">${a.join('')}</div></li>`; }
+async function load(reset, keep) { const g = ++GEN, api = window.OSC_MPN_ADMIN, s0 = SEQ; if (!api) { wipe(); say('Memeriksa sesi…'); SMSG = true; return; } if (reset) { CUR = null; ROWS = []; $('#list').innerHTML = ''; $('#more').hidden = true; if (!keep) $('#msg').textContent = ''; }
+  counts(); const r = await api.page(TAB, 20, CUR); if (g !== GEN) return;
+  if (r.code === 'NO_AUTH') return kill('Belum masuk sebagai admin atau sesi belum siap; data disembunyikan. Masuk lewat Portal.');   // wire r0: tanpa sesi = fail-closed
+  if (r.code === 'STALE') return kill('Sesi berubah; data lama disembunyikan. Memuat ulang setelah sesi siap.');   // r1: baris/tombol sesi lama tidak tertinggal
+  if (r.code === 'DENIED') return kill('Akses ditolak. Data disembunyikan.');   // r2
+  if (r.code !== 'OK') { POK = false; mark(); gate(); say('Antrean gagal dimuat; data yang tampil mungkin usang, keputusan dinonaktifkan.'); SMSG = true; return; }
+  ROWS = ROWS.concat(r.rows); CUR = r.cursor; $('#more').hidden = !r.more;
+  $('#list').innerHTML = ROWS.length ? ROWS.map(row).join('') : '<li class="note">Tidak ada permohonan pada status ini.</li>'; POK = true; PSEQ = s0; mark(); gate(); }
+$('#list').addEventListener('input', () => gate()); $('#list').addEventListener('change', () => gate());
+$('#list').addEventListener('click', async ev => { const rt = ev.target.closest('button[data-rt]'); if (rt) { const x = rowOf(rt.closest('li')); if (x) { $('#rsubj').value = x.id; $('#rrid').value = x.rid; $('#rpanel').scrollIntoView(); $('#rkind').focus(); } return; }
+  const sg = ev.target.closest('button[data-sg]'); if (sg) { sg.closest('li').querySelector('[data-k]').value = sg.dataset.sg; gate(); return; }
+  const b = ev.target.closest('button[data-a]'); if (!b || b.disabled || TOK || !POK || !COK) return;
+  const li = b.closest('li'), x = ROWS.find(y => y.id === li.dataset.id); if (!x) return; const api = window.OSC_MPN_ADMIN, g = GEN, tok = TOK = {};
+  li.querySelectorAll('button').forEach(z => z.disabled = true);
+  try { let r; const a = b.dataset.a, k = li.querySelector('[data-k]') ? li.querySelector('[data-k]').value.trim() : '';
+    if (a === 'convert' && (!keyOk(x.upt, k) || !li.querySelector('[data-ack]').checked)) return;   // r1: cek ulang saat klik
+    if (a === 'convert' && !confirm('Konversi ke PROSPEK (bukan mitra aktif) dengan kunci ' + k + '?')) return;
+    if (a === 'close' && !confirm('Tutup permohonan ini karena tidak aktif ≥90 hari? Ini BUKAN tarik diri pemohon; pemohon dapat mengajukan ulang.')) return;   // RC-FINAL r1
+    MUT++; gate();
+    try { r = a === 'review' ? await api.review(x.id, x.rev, x.rid) : a === 'reject' ? await api.reject(x.id, x.rev, x.rid, li.querySelector('[data-r]').value) : a === 'close' ? await api.close(x.id, x.rev, x.rid) : await api.convert(x.id, x.rev, x.rid, k); }
+    finally { MUT--; SEQ++; }   // r1: selesai (apa pun hasilnya) -> baca tampil lama tidak lagi sah untuk keputusan
+    if (g !== GEN) { if (MODE === 'live') { say('Tindakan sebelumnya selesai saat sesi diperbarui; dibaca ulang dari server.'); SMSG = false; load(true, true); } else gate(); return; }   // r1: hasil lama dibuang + baca ulang terbatas (1 per penyelesaian), tanpa mutasi otomatis
+    const M = {DECIDED:'Keputusan tersimpan.', REPLAY:'Sudah tercatat sebelumnya; tidak ditulis ulang.', STALE:'Permohonan berubah sejak ditampilkan; dimuat ulang.', DUPLICATE_KEY:'Kunci identitas sudah dipakai entitas lain. Tinjau duplikat.', INVALID:'Tindakan tidak sah untuk status/isi ini.', DENIED:'Akses ditolak.', UNKNOWN:'Hasil belum pasti; dibaca ulang dari server.'};
+    SMSG = false; say(M[r.code] || 'Gagal.', r.code === 'DECIDED' || r.code === 'REPLAY'); await load(true, true); }
+  finally { if (TOK === tok) { TOK = null; gate(); } } });
+// RC-FINAL r1 (Dot/DIGITAL material #2): panel hak operatif di atas modul r2 (window.OSC_MPN_RIGHTS dari boot). Idempoten: caseId dibuat SEKALI per niat, dipakai ulang saat ulang.
+var RCASE = null, RKEY = '', RBUSY = false, RGEN = 0;   // r3: var (dipakai wipe sebelum baris ini dieksekusi)
+const rsay = m => { $('#rmsg').textContent = m; };
+const rerr = e => ({'mpn-rights/conflict':'Konflik: isi berbeda dengan yang tercatat atau layar basi. Muat ulang.','mpn-rights/stale-session':'Sesi/peran berubah; muat ulang panel.','mpn-rights/invalid':'Isian tidak sah: '}[e.code] || 'Gagal (tidak ditulis atau belum pasti): ') + (e.code === 'mpn-rights/invalid' || !e.code ? String(e.message).replace(/^MPN-RIGHTS [a-z-]+: /,'') : '');
+$('#ropen').onclick = async () => { const R = window.OSC_MPN_RIGHTS; if ($('#rpanel').hidden) return; /* r3/r4: panel tertutup = tanpa aksi */ if (!R || RBUSY || MODE !== 'live') return rsay('Panel hak belum siap (sesi).');
+  const subj = $('#rsubj').value.trim(), rid = $('#rrid').value.trim(), kind = $('#rkind').value, rcv = $('#rrcv').value ? new Date($('#rrcv').value).getTime() : NaN;
+  const key = [subj, rid, kind, rcv].join('|'); if (key !== RKEY) { RKEY = key; RCASE = R.newCaseId(); }   // niat sama = caseId sama (ulang aman)
+  const rg = RGEN; RBUSY = true; try { const r = await R.openCase({caseId: RCASE, subj, kind, rcvAt: rcv, rid}); if (rg !== RGEN) return; $('#rcase').value = r.caseId; rsay((r.replay ? 'Sudah tercatat sebelumnya: ' : 'Kasus dibuka: ') + r.caseId + ' (hitung mulai waktu DITERIMA).'); }
+  catch (e) { if (rg === RGEN) rsay(rerr(e)); } finally { if (rg === RGEN) RBUSY = false; } };
+$('#radv').onclick = async () => { const R = window.OSC_MPN_RIGHTS; if ($('#rpanel').hidden) return; /* r3/r4: panel tertutup = tanpa aksi */ if (!R || RBUSY || MODE !== 'live') return rsay('Panel hak belum siap (sesi).');
+  const st = $('#rstage').value, ntf = $('#rntf').value ? new Date($('#rntf').value).getTime() : undefined;
+  const rg = RGEN; RBUSY = true; try { const r = await R.advance({caseId: $('#rcase').value.trim(), stage: st, res: $('#rres').value.trim(), pv: $('#rpv').value.trim() || undefined, ntfAt: ntf, attest: $('#ratt').checked, ev: $('#rev').value.trim()});
+    if (rg !== RGEN) return; rsay((r.replay ? 'Sudah tercatat sebelumnya: ' : 'Tercatat: ') + r.caseId + ' · ' + r.stage); }
+  catch (e) { if (rg === RGEN) rsay(rerr(e)); } finally { if (rg === RGEN) RBUSY = false; } };
+$('#more').onclick = () => load(false); $('#rc').onclick = () => load(true, true);   // r2: muat ulang = halaman + hitungan segar
+window.OSCMpnAdminUI = {keyOk, reload: () => { MODE = 'live'; GEN++; TOK = null; wipe(); $('#msg').textContent = ''; load(true); },   // r1: dipanggil boot saat sesi berubah: batalkan tindakan/hasil lama dulu
+  suspend: () => { MODE = 'susp'; GEN++; TOK = null; wipe(); say('Sesi sedang diperbarui; data disembunyikan sementara, keputusan dinonaktifkan.'); SMSG = true; },   // wire r0: token tertunda -> data pihak lain DISEMBUNYIKAN (fail-closed, lebih ketat dari halaman pemohon)
+  resume: () => { MODE = 'live'; GEN++; TOK = null; load(true, true); }};   // wire r0: klaim sama terverifikasi -> baca segar halaman+hitungan (pesan basi hilang saat keduanya OK)
+tabs(); load(true);
+})();
+</script>
+<script type="importmap">{"imports":{"firebase/firestore":"https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js"}}</script>
+<script type="module" src="portal-boot-mpn-admin.mjs"></script>
+</body>
+</html>
