@@ -154,7 +154,9 @@ const ln=[L?"FREE VACANCY SUBMISSION — OSC GLOBAL JOBS":"PENGAJUAN LOWONGAN GR
 (L?"Description:":"Deskripsi:"),d.summary,"",(L?"Requirements:":"Persyaratan:"),...d.requirements.map(r=>"- "+r),"",
 (L?"Known contract conditions: ":"Ketentuan kontrak: ")+d.contract_text,
 (L?"Salary (review only): ":"Gaji (untuk peninjauan): ")+(d.salary?[d.salary.min??"-",d.salary.max??"-",d.salary.currency,d.salary.period].join(" "):"-"),"",
-(L?"Confirmed: authority, publication rights, no applicant fees, privacy.":"Dikonfirmasi: kewenangan, izin publikasi, tanpa biaya pelamar, privasi."),
+(L?"I am authorised to submit this genuine vacancy.":"Saya berwenang mengajukan lowongan nyata ini."),
+(L?"I authorise OSC to publish approved job information and receive applications through OSC.":"Saya memberi izin OSC menampilkan informasi lowongan yang telah disetujui dan mengelola lamaran melalui kanal OSC."),
+(L?"Confirmed: no applicant fees, privacy.":"Dikonfirmasi: tanpa biaya pelamar, privasi."),
 (L?"Prepared at osc-crew.com/pasang-lowongan/":"Disiapkan di osc-crew.com/pasang-lowongan/")];return ln.join("\n")}
 function prepareMail(d){draftGeneration++;el("copymail").textContent=t("copy");const body=mailBody(d);el("mailtext").value=body;const subj=(lang==="en"?"Free vacancy submission: ":"Pengajuan lowongan gratis: ")+d.title;
 let href="mailto:recruitment@osc-crew.com?subject="+encodeURIComponent(subj)+"&body="+encodeURIComponent(body);
