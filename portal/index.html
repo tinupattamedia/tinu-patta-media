@@ -206,6 +206,15 @@ async function verifyState(u) {
   } catch (e) { return 'refresh_failed'; }
 }
 
+/* FAJ-APPLY-VERIFY-01 r2: cek segar untuk aksi eksplisit lamaran/pemulihan — reload + paksa token baru + emailVerified DAN klaim ketat; galat = gagal-tertutup. */
+async function freshVerified(u) {
+  if (!u) return 'unverified';
+  try { await u.reload(); } catch (e) { return 'refresh_failed'; }
+  if (u.emailVerified !== true) return 'unverified';
+  try { await u.getIdToken(true); const r = await u.getIdTokenResult(); return (u.emailVerified === true && r.claims.email_verified === true) ? 'verified' : 'refresh_failed'; }
+  catch (e) { return 'refresh_failed'; }
+}
+
 /* ---------------- State & routing ---------------- */
 let USER = null, PROFILE = null;
 let AUTH_GEN = 0, VST = null;   // RETURN-01 r1: hasil verifyState terikat uid + generasi auth
@@ -826,6 +835,18 @@ async function wireJobCrew(uid, c) {
   const title = LANG==='en' ? j.title_en : j.title_id, lbl = id + ' — ' + title;
   const already = () => { $('#jobapply').innerHTML = `<h2>${t('jobTitle')}</h2><div class="msg ok">${esc(t('jobAlready').replace('{job}', lbl))}</div>${listHtml()}`; };
   if (mine.includes(id)) { jobNotice(''); already(); jobClear(); return; }
+  // FAJ-APPLY-VERIFY-01 r1: lamaran baru hanya untuk email terverifikasi. Kartu verifikasi dengan pemulihan di tab yang sama
+  // (verifyState segar, terikat uid + AUTH_GEN + token render); sesi lowongan dipertahankan, tanpa kirim otomatis.
+  const showVerify = s => { const old = $('#jobapply'); if (old) old.remove();
+    jobNotice(`<h2>${t('jobTitle')}</h2><p class="muted">${t('jobFor')}:</p><p style="font-weight:700;font-size:18px;margin:6px 0">${esc(lbl)}</p><div class="msg info" role="status">${esc(t(s === 'refresh_failed' ? 'verifyNet' : 'verifyStill'))}</div><button class="btn small" type="button" id="jvr" style="margin-top:10px">${t('verifyDone')}</button><div id="jvm"></div>${listHtml()}`);
+    const vcard = $('#jobapply');
+    $('#jvr').addEventListener('click', async e => { const b = e.currentTarget; if (b.disabled) return; b.disabled = true;
+      const u = USER, g = AUTH_GEN; const vs = (u && u.uid === uid) ? await freshVerified(u).catch(() => 'refresh_failed') : 'refresh_failed';
+      if (!same() || u !== USER || g !== AUTH_GEN || $('#jobapply') !== vcard) return;
+      VST = { uid, gen: g, s: vs };
+      if (vs === 'verified') { vcard.remove(); return wireJobCrew(uid, c); }
+      b.disabled = false; note($('#jvm'), 'err', t(vs === 'unverified' ? 'verifyStill' : 'verifyNet')); }); };
+  if (!vstOk()) { showVerify(VST && VST.s); return; }
   jobNotice(`<h2>${t('jobTitle')}</h2><p class="muted">${t('jobFor')}:</p><p style="font-weight:700;font-size:18px;margin:6px 0">${esc(lbl)}</p><p class="muted">${t('jobApplyBy')} ${esc(j.valid_through)} · ${t('jobNoFee')}</p><div id="jam"></div><button class="btn gold" type="button" id="jab" style="margin-top:10px">${t('jobApply')}</button>${listHtml()}`);
   // FAJ-STALE-TAB-01: tab basi melewati 00.00 WITA -> kartu ditutup tanpa tulis; request.time server tetap otoritatif.
   const card = $('#jobapply'), live = () => same() && !!card && card.isConnected && $('#jobapply') === card;
@@ -839,8 +860,13 @@ async function wireJobCrew(uid, c) {
     tmr = setTimeout(() => { if (!expire()) arm(); }, Math.max(250, Math.min(Number.isFinite(ms) ? ms + 250 : 60000, 3600e3))); };
   function recheck() { if (!expire()) arm(); }
   document.addEventListener('visibilitychange', onVis); window.addEventListener('pageshow', recheck); arm();
-  $('#jab').addEventListener('click', async e => { const b = e.currentTarget; if (b.disabled || fin) return; if (!live()) { stop(); return; } if (!jobOpen()) { expire(); return; } b.disabled = true; busy = true;
+  $('#jab').addEventListener('click', async e => { const b = e.currentTarget; if (b.disabled || fin) return; if (!live()) { stop(); return; } if (!vstOk()) { stop(); showVerify(VST && VST.s); return; } if (!jobOpen()) { expire(); return; } b.disabled = true; busy = true;
     try { const k = await jobLookup(id); if (!live()) { stop(); return; } if (!k) { stop(); note($('#jam'),'err',t('jobGone').replace('{job}', id)); jobClear(); return; }
+      // FAJ-APPLY-VERIFY-01 r1: verifikasi segar tepat sebelum tulis (reload + klaim token); gagal-tertutup bila berubah.
+      { const u = USER, vs = (u && u.uid === uid) ? await freshVerified(u).catch(() => 'refresh_failed') : 'refresh_failed'; if (!live() || u !== USER) { stop(); return; }
+        if (vs !== 'verified') { VST = { uid, gen, s: vs }; stop(); showVerify(vs); return; } }
+      // r2: tenggat dicek ulang langsung sebelum tulis terhadap k hasil lookup segar (tidak bergantung expire() saat busy).
+      { const n = wita(); const D8 = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/; if (!k || k.id !== id || !D8.test(n) || typeof k.valid_through !== 'string' || !D8.test(k.valid_through) || k.valid_through < n) { stop(); b.disabled = true; note($('#jam'),'err',t('jobGone').replace('{job}', id)); jobClear(); return; } }
       // Dokumen per lowongan: hanya bisa dibuat sekali (aturan menolak tulis ulang), jadi notifikasi dikirim hanya untuk lamaran baru.
       try { await setDoc(doc(db,'crews',uid,'apps',id), { job: id, createdAt: serverTimestamp() }); }
       catch (x) { if (!live()) { stop(); return; } let ex = false; try { ex = (await getDoc(doc(db,'crews',uid,'apps',id))).exists(); } catch (y) {} if (!live()) { stop(); return; } if (ex) { stop(); if (!mine.includes(id)) mine.push(id); already(); jobClear(); return; } throw x; }
