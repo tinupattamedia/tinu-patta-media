@@ -19,6 +19,7 @@ ul.q{list-style:none;padding:0;margin:0;display:grid;gap:.5rem}ul.q li{border:1p
 </head>
 <body>
 <main>
+  <p style="margin:0"><a href="./" id="back" style="font-weight:600;color:var(--acc);display:inline-block;min-height:44px;line-height:44px">&larr; Kembali ke Dasbor Admin</a></p>   <!-- MPN-ADMIN-BACK-01: tautan kembali langsung (tanpa tombol back browser) -->
   <h1>Pendaftar MPN (antrean admin)</h1>
   <p class="note">Hanya admin OSC. Pendaftar ≠ prospek ≠ mitra aktif. Konversi hanya membuat prospek (verifiedChannel=false); status naik tetap tunduk MPN-GATE-01. Tanpa ekspor, tanpa notifikasi eksternal.</p>
   <div id="msg" role="status" aria-live="polite"></div>
@@ -127,6 +128,7 @@ window.OSCMpnAdminUI = {keyOk, reload: () => { MODE = 'live'; GEN++; TOK = null;
 tabs(); load(true);
 })();
 </script>
+<p style="max-width:1000px;margin:0 auto;padding:0 1rem 1.5rem"><a href="./" style="font-weight:600;color:#0b5cad">&larr; Kembali ke Dasbor Admin</a></p>
 <script type="importmap">{"imports":{"firebase/firestore":"https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js"}}</script>
 <script type="module" src="portal-boot-mpn-admin.mjs"></script>
 </body>
