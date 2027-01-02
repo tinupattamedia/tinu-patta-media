@@ -766,8 +766,16 @@ function wireRem(uid) {
 
 /* ---------------- Lamaran lowongan dari Cari Kerja (JOB-CONVERSION-01) ---------------- */
 const JOB_RE = /^OSC-\d{4}-\d{2}$/;
-const JOB_REQ = (() => { try { const q = new URLSearchParams(location.search).get('lowongan'); if (q && JOB_RE.test(q)) { sessionStorage.setItem('osc_job', q); return q; }
-  const v = sessionStorage.getItem('osc_job'); return v && JOB_RE.test(v) ? v : null; } catch (e) { return null; } })();
+// FAJ-JOBREQ-STRICT-01 (Dot #8303855864): parameter lowongan eksplisit yang kosong/cacat/ganda menghapus sesi lama dan ditolak; tanpa parameter = lanjut sesi (resume auth).
+const JOB_REQ = (() => { try {
+  const p = new URLSearchParams(location.search), all = p.getAll('lowongan');
+  const valid = v => typeof v === 'string' && v.length === 11 && JOB_RE.test(v);
+  if (all.length) {
+    if (all.length !== 1 || !valid(all[0])) { sessionStorage.removeItem('osc_job'); return null; }
+    sessionStorage.setItem('osc_job', all[0]); return all[0];
+  }
+  const v = sessionStorage.getItem('osc_job'); return valid(v) ? v : null;
+} catch (e) { return null; } })();
 const jobClear = () => { try { sessionStorage.removeItem('osc_job'); } catch (e) {} };
 const wita = () => new Date(Date.now()+8*3600e3).toISOString().slice(0,10);
 async function jobLookup(id) {
